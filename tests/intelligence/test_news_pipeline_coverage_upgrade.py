@@ -90,9 +90,12 @@ def test_generic_profiles_cover_homepage_without_link_skip():
     import yaml
     root = Path(__file__).resolve().parents[2]
     data = yaml.safe_load((root / 'config/sources/generic_registry.yaml').read_text(encoding='utf-8'))
-    for key in ('newsfirst', 'daily_news', 'the_morning'):
+    for key in ('newsfirst', 'the_morning'):
         listing_urls = data['sources'][key].get('listing_urls') or []
         assert any('Homepage' in item.get('name','') for item in listing_urls)
+    # Daily News (behind Cloudflare since 16 Nov 2026) is read from its site-wide RSS
+    # feed, which carries every post the homepage would, read to the window's start.
+    assert any(item.get('type') == 'rss_feed' for item in data['sources']['daily_news'].get('listing_urls') or [])
     assert not data['sources']['the_morning'].get('skip_first_n_article_links')
 
 

@@ -688,6 +688,70 @@ def _discover_wordpress_api(profile: dict[str, Any], api_url: str, max_pages: in
     return links, diag
 
 
+def _discover_rss_feed(profile: dict[str, Any], feed_url: str, max_pages: int = 80) -> tuple[list[str], dict[str, Any]]:
+    """Every post in the window from the publisher's paged RSS feed (?paged=N).
+
+    Daily News put its website behind a Cloudflare check on 16 Nov 2026; the
+    feed stayed open and carries each article's full text (content:encoded).
+    Records take the WordPress shape so article_from_wordpress reads them, and
+    the blocked article pages are never fetched. Paging stops once a page holds
+    only posts older than the window: that proves the window was read in full.
+    """
+    import httpx
+    from datetime import timezone
+    from email.utils import parsedate_to_datetime
+    start = date.fromisoformat(str(profile.get("discovery_start_date") or datetime.now(SRI_LANKA_TZ).date().isoformat()))
+    floor = start - timedelta(days=1)
+    links: list[str] = []
+    link_dates: dict[str, str] = {}
+    records: dict[str, dict] = {}
+    diag: dict[str, Any] = {"listing_url": feed_url, "listing_fetch_method": "rss_feed", "listing_status": None,
+                            "listing_final_url": feed_url, "listing_blocked": False, "listing_error": "",
+                            "feed_pages_read": 0, "pagination_complete": False}
+    excludes = [re.compile(p) for p in profile.get("exclude_url_patterns") or []]
+    try:
+        with httpx.Client(headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                                   "(KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36",
+                                   "Accept": "application/rss+xml, application/xml;q=0.9"},
+                          timeout=30.0, follow_redirects=True) as client:
+            for page in range(1, max_pages + 1):
+                response = client.get(feed_url, params={"paged": page} if page > 1 else None)
+                diag["listing_status"] = response.status_code
+                if response.status_code != 200 or "<rss" not in response.text[:500]:
+                    diag["listing_blocked"] = _blocked(response.status_code, response.text)
+                    raise RuntimeError(f"RSS_FEED_HTTP_{response.status_code}: page {page}")
+                soup = BeautifulSoup(response.text, "xml")
+                items = soup.find_all("item")
+                diag["feed_pages_read"] = page
+                if not items:
+                    raise RuntimeError(f"RSS_FEED_EMPTY_PAGE: page {page}")
+                oldest = None
+                for item in items:
+                    link = canonicalize_url((item.find("link").get_text(strip=True) if item.find("link") else ""))
+                    when = parsedate_to_datetime(item.find("pubDate").get_text(strip=True)) if item.find("pubDate") else None
+                    if not link or not same_site(link, feed_url) or when is None:
+                        raise RuntimeError("RSS_FEED_INVALID_RECORD")
+                    local = when.astimezone(SRI_LANKA_TZ)
+                    oldest = local.date() if oldest is None else min(oldest, local.date())
+                    if local.date() < floor or any(p.search(link) for p in excludes) or link in link_dates:
+                        continue
+                    content = item.find("encoded") or item.find("description")
+                    links.append(link)
+                    link_dates[link] = local.date().isoformat()
+                    records[link] = {"link": link, "title": {"rendered": item.find("title").get_text(strip=True) if item.find("title") else ""},
+                                     "content": {"rendered": content.get_text() if content else ""},
+                                     "date_gmt": when.astimezone(timezone.utc).isoformat(), "_fetch_method": "rss_feed"}
+                if oldest is not None and oldest < floor:
+                    diag["pagination_complete"] = True
+                    break
+        if not diag["pagination_complete"]:
+            raise RuntimeError("RSS_FEED_WINDOW_NOT_REACHED")
+    except Exception as exc:
+        diag["listing_error"] = f"{type(exc).__name__}: {exc}"
+    diag.update(raw_links=len(link_dates), article_links=len(links), link_dates=link_dates, api_records=records)
+    return links, diag
+
+
 def _wordpress_published_at(row: dict) -> str:
     raw = str(row.get("date_gmt") or "")
     try:
@@ -717,7 +781,7 @@ def article_from_wordpress(url: str, row: dict, profile: dict[str, Any]) -> Arti
     if not published:errors.append("PUBLISHED_DATE_MISSING")
     if words < minimum:errors.append(f"ARTICLE_TOO_SHORT:{words}")
     return ArticleResult(url=url, valid=not errors, headline=title, published_at=published, article_text=text,
-                         canonical_url=url, word_count=words, fetch_method="wordpress_api", fetch_status=200,
+                         canonical_url=url, word_count=words, fetch_method=str(row.get("_fetch_method") or "wordpress_api"), fetch_status=200,
                          errors=errors or None)
 
 
@@ -761,6 +825,8 @@ def discover_article_links(
         pagination_pages = int(overrides.get("pagination_click_pages") or 0)
         if str(overrides.get("type") or "") == "wordpress_api":
             links, diag = _discover_wordpress_api(page_profile, url)
+        elif str(overrides.get("type") or "") == "rss_feed":
+            links, diag = _discover_rss_feed(page_profile, url)
         elif pagination_pages > 1:
             links, diag = _discover_browser_click_pages(
                 page_profile,

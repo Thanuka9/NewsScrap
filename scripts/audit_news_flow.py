@@ -24,7 +24,9 @@ if str(ROOT/'src') not in sys.path:
 from bank_intel.publication.identity import SOURCE_KEYS, sources_for_date
 EXPECTED_SURFACES = {
     'daily_ft': 4, 'ceylon_today': 3, 'daily_mirror': 5,
-    'island': 3, 'daily_news': 3, 'newsfirst': 5, 'the_morning': 2,
+    # Daily News: one site-wide RSS feed read to the window's start (16 Nov 2026,
+    # the website is behind Cloudflare), like EconomyNext's single API listing.
+    'island': 3, 'daily_news': 1, 'newsfirst': 5, 'the_morning': 2,
     'economynext': 1, 'economynews': 1,
 }
 SOURCES = (

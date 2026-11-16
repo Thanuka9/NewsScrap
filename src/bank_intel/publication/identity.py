@@ -419,6 +419,8 @@ MONTH_STEMS={m[:3] for m in MONTHS}
 def headline_names(article: dict) -> set[str]:
  '''Proper names written in a headline ('Ravi', 'HSBC'), not generic capitalised words.'''
  words=re.findall(r"\b[A-Z][A-Za-z&'’-]+",str(article.get('headline') or ''))
+ # A possessive is the same name ('Aitken Spence’s 2Q profit' and 'Aitken Spence records', 13 Nov 2026).
+ words=[re.sub(r"['’]s$","",w) for w in words]
  # Months ('Sept') and units ('Rs', 'Bn') are in every results headline; they name nothing.
  return {w.casefold() for w in words if len(w)>1 and w.casefold() not in GENERIC_CAPS
          and w.casefold()[:3] not in MONTH_STEMS and w.casefold() not in ('rs','bn','mn','tn','us','usd','lkr','yoy','pct','q1','q2','q3','q4')}
@@ -427,7 +429,8 @@ def headline_names(article: dict) -> set[str]:
 DAILY_SERIES=re.compile(r'(?i)\brupee\b|\bcse\b|\baspi\b|\bindices\b|\bstock market\b|\bbourse\b|\bshares? (?:jump|fall|rise|close)|\bstocks? close|'
                         r'\bt.?bills?\b|\btreasury (?:bills?|bonds?)\b|\bbond (?:market|yields?)\b|\byields?\b|\bsecondary (?:bond )?market\b|'
                         r'\bweek ends\b|\bforeign (?:investors?|selling|buying|holdings)\b')
-RESULT_WORDS=re.compile(r'(?i)\b(?:profit|pat|pbt|earnings|results|revenue|total assets|deposits|tn|trillion|nine.month|quarter)\b')
+RESULT_WORDS=re.compile(r'(?i)\b(?:profit|pat|pbt|earnings|results|revenue|total assets|deposits|tn|trillion|nine.month|quarter|'
+                        r'performance|first.half|second.half|half.year|[1-4]q|q[1-4]|1h|2h|9m|\d+.months?)\b')
 
 
 def possible_repeat(a: dict, b: dict, max_gap_days: int=14) -> bool:
@@ -545,6 +548,9 @@ def same_event(a: dict, b: dict, max_gap_days: int=7) -> bool:
  # Two different rupee quotes are two different trading days.
  qa,qb=rupee_quote(a),rupee_quote(b)
  if qa and qb and qa!=qb:return False
+ # A weekly series counts on: 'fourth straight week' (16 Nov) is not 'third straight week' (9 Nov).
+ wa,wb=(re.search(r'(?i)\b(\w+)\s+(?:straight|consecutive|successive|running)\s+weeks?\b',str(x.get('headline') or '')) for x in (a,b))
+ if wa and wb and wa.group(1).casefold()!=wb.group(1).casefold():return False
  # Dealers' daily bond-market reports quote the same maturities every day; the
  # shared yields (11.10%) do not make Wednesday's session Tuesday's (13 Nov 2026).
  if BOND_SESSION.search(str(a.get('headline') or '')) and BOND_SESSION.search(str(b.get('headline') or '')) \

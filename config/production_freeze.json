@@ -1,8 +1,8 @@
 {
   "freeze_version": "news-production-freeze-v2",
-  "created_at": "2026-11-13T13:13:09.510365+05:30",
+  "created_at": "2026-11-16T10:42:56.032756+05:30",
   "created_by": "Claude (for thanuka)",
-  "tests": "366 passed, 3 subtests passed in 236.17s (0:03:56)",
+  "tests": "370 passed, 3 subtests passed in 250.35s (0:04:10)",
   "project_root": "C:\\Users\\thanuka\\Desktop\\Projects\\News Scrap",
   "files": [
     {
@@ -39,7 +39,7 @@
     },
     {
       "path": "scripts\\audit_news_flow.py",
-      "sha256": "51961CC67F8419695060606DE0E8279BBBD0D71A96ECE55A16552FAC5F833EC6"
+      "sha256": "0D45A8597727C67113D553BD9846B18FF083E222B13EBB1890A1589A38A36334"
     },
     {
       "path": "scripts\\run_integrated_release.py",
@@ -83,7 +83,7 @@
     },
     {
       "path": "scripts\\run_daily_news_task.ps1",
-      "sha256": "E0AF0B6FF94718FDD0B45E751E3D50A5DCE7FF3B777B2E0F3DFF9CC9E0BB7515"
+      "sha256": "6160C6C4108EA641520217C9E8D7C32CD7A186409449DB66483ACFC9C780DE81"
     },
     {
       "path": "scripts\\run_scheduler.py",
@@ -131,7 +131,7 @@
     },
     {
       "path": "config\\sources\\generic_registry.yaml",
-      "sha256": "AB7E6825110330E0BD86DD3C43C60BD2CF85DF87EE21E355C333B4889D1D07EB"
+      "sha256": "AC4533A289376EA7AE43C9123676403204B42DB6F2188EE07D786F8CCE4CC127"
     },
     {
       "path": "config\\sources\\daily_ft.yaml",
@@ -187,7 +187,7 @@
     },
     {
       "path": "src\\bank_intel\\collection\\generic_source_engine.py",
-      "sha256": "B7D23265C9CF389224CA8A1D40E5E1C81C6DEFBC3CB8831E837EC39F0FDE2A45"
+      "sha256": "A5924755263A9279D6523497D7475FDD393937C5D1C6104AF2342581184A5D6E"
     },
     {
       "path": "src\\bank_intel\\collectors\\__init__.py",
@@ -415,11 +415,11 @@
     },
     {
       "path": "src\\bank_intel\\publication\\coverage.py",
-      "sha256": "96BDC65123ED1C341C77DF691B2556656C8FD4C158294EA6334AF7C835976677"
+      "sha256": "3A97E4E37514DF304A36DA5128941E13422E38464CD4EA14A49CBFAF7986E993"
     },
     {
       "path": "src\\bank_intel\\publication\\decisions.py",
-      "sha256": "F0AA78A7200D96FE176ACC74B058E2465A50FDCAD50F6618C3F542B39F5CA5E8"
+      "sha256": "C0C84EF314956D8A81EB3E6FCF83E33D097AEC2220CC8ADB787DA9CA087EFD76"
     },
     {
       "path": "src\\bank_intel\\publication\\delivery.py",
@@ -439,7 +439,7 @@
     },
     {
       "path": "src\\bank_intel\\publication\\identity.py",
-      "sha256": "2C73EA99299E27BBEAAEB0E7B74E74DEE2144E98C158CCE37A890FEF6A0B0962"
+      "sha256": "5E615C53A65CC09D92B85CC00D6BF313C5FF58C33A0E3CFC1160117B6D3656E4"
     },
     {
       "path": "src\\bank_intel\\publication\\ledger.py",
@@ -499,7 +499,7 @@
     },
     {
       "path": "src\\bank_intel\\publication\\workflow.py",
-      "sha256": "D71F3DAFDBE3A46B8BAF6B77DC9DE99C8AD844CFD5178183BD832F182DF2CFFE"
+      "sha256": "73460C460F3A460FFFBC82C18DC4ACAA3E5A933F1AE3561D58C11CE2FAC948EF"
     },
     {
       "path": "src\\bank_intel\\publication\\writing.py",

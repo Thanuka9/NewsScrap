@@ -462,6 +462,20 @@ finally {
         }
         catch {
         }
+        # Editor, 16 Nov 2026: the weekly retrain starts right after each Monday's run.
+        # It waits while the brief is still being reviewed or built (final edition,
+        # release gate) and runs once a day at most; it deploys only a better model.
+        if ($Now.DayOfWeek -eq [DayOfWeek]::Monday) {
+            try {
+                Start-ScheduledTask -TaskName "CBSL News Model Weekly Retrain" -ErrorAction Stop
+                Add-Content -Path $LogFile -Value "`n[WEEKLY RETRAIN STARTED] $(Get-Date -Format o)"
+            }
+            catch {
+                Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList @(
+                    "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $Root "scripts\run_weekly_retrain.ps1"))
+                Add-Content -Path $LogFile -Value "`n[WEEKLY RETRAIN STARTED] $(Get-Date -Format o) (direct; task not found)"
+            }
+        }
     }
 
     $Mutex.Dispose()

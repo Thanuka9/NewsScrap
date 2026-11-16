@@ -2,7 +2,9 @@
 REQUIRED_SURFACES={
     'Daily FT': {'financial_services','front_page','top_story','homepage'},
     'Daily Mirror': {'business','homepage','breaking news','top stories','latest news'},
-    'Daily News': {'business','local','homepage'},
+    # The site-wide RSS feed, read to the window's start: the website has been
+    # behind a Cloudflare check since 16 Nov 2026 (HTML listings return 403).
+    'Daily News': {'rss feed'},
     'The Morning': {'business','homepage'},
     'The Island': {'business','news','homepage'},
     'NewsFirst': {'latestpaginated','local','world','business','homepage'},

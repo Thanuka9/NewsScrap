@@ -84,16 +84,13 @@ sources:
     - ([A-Za-z]{3,9}\s+\d{1,2},\s+20\d{2}(?:\s+\d{1,2}:\d{2}\s*[AP]M)?)
     browser_retry_on_invalid: true
     production_approved: true
+    # 16 Nov 2026: the website sits behind a Cloudflare check (HTTP 403 for
+    # listings and articles). The site-wide RSS feed is open, pages back with
+    # ?paged=N and carries each article's full text, so articles come from it.
     listing_urls:
-    - name: Business
-      url: https://dailynews.lk/category/business/
-      listing_prefer_browser: true
-    - name: Local
-      url: https://dailynews.lk/category/local/
-      listing_prefer_browser: true
-    - name: Homepage
-      url: https://dailynews.lk/
-      listing_prefer_browser: true
+    - name: RSS feed
+      url: https://dailynews.lk/feed/
+      type: rss_feed
   economynext:
     name: EconomyNext
     section_name: All posts

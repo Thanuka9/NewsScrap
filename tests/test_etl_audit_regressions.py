@@ -1267,3 +1267,30 @@ def test_13_nov_budget_tax_trade_and_soe_stories_are_included():
     hnb = decide({'headline': 'HNB delivers strong 9-month performance', 'body': 'Hatton National Bank PLC has recorded a solid performance.',
                   'source_url': 'https://www.ft.lk/hnb/42-1'})
     assert hnb['section'] == 'KEY_BANKING_SUPERVISORY'
+
+
+def test_16_nov_review_findings():
+    from bank_intel.publication.identity import possible_repeat
+    # A possessive name and 'first-half performance' wording still mark a results repeat.
+    sent = {'headline': 'Aitken Spence records strong first-half performance', 'publication_date': '2026-11-13', 'edition_date': '2026-11-13',
+            'source_url': 'https://themorning.lk/aitken'}
+    later = {'headline': 'Aitken Spence’s 2Q attributable profit slips 4%', 'publication_date': '2026-11-13', 'source_url': 'https://dailymirror.lk/aitken/215-1'}
+    assert possible_repeat(later, sent)
+    # The fourth straight week of a weekly series is not the third.
+    third = {'headline': 'Foreign investors exit Sri Lanka rupee bonds for third straight week', 'publication_date': '2026-11-07', 'edition_date': '2026-11-09',
+             'source_url': 'https://economynext.com/foreign-3'}
+    fourth = {'headline': 'Foreign investors dump Sri Lanka rupee bonds for fourth straight week', 'publication_date': '2026-11-14',
+              'source_url': 'https://economynext.com/foreign-4'}
+    assert not same_event(fourth, third) and not prior_matches(fourth, [third])[0]
+    # A bank's sports team is not bank news.
+    assert decide({'headline': 'Seylan Basketball Team scripts historic triumph', 'body': 'The Seylan Bank basketball team won the league.',
+                   'source_url': 'https://themorning.lk/seylan'})['decision'] == 'EXCLUDE'
+
+
+def test_16_nov_missed_stories_are_included():
+    body = ' The report was published by the Sri Lankan authorities on Sunday and covers the measures in detail for next year.' * 3
+    for headline, section in (('Annual Borrowing Plan: No ISB in 2027, bilateral borrowing instead', 'MACRO_SYSTEMIC_CONTEXT'),
+                              ('Rs. 25 Mn property linked to deported drug trafficker, frozen in Boralesgamuwa', 'KEY_BANKING_SUPERVISORY'),
+                              ('LAUGFS Gas Sept quarter net loss widens 88-pct to Rs1.54bn', 'MONETARY_MARKETS_EXTERNAL')):
+        d = decide({'headline': headline, 'body': headline + '.' + body, 'source_url': 'https://economynext.com/x'})
+        assert (d['decision'], d['section']) == ('INCLUDE', section), headline

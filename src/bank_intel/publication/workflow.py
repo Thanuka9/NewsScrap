@@ -260,6 +260,8 @@ def prepare(*,date_iso:str,audit:Path,inventory:Path,sent_paths:list[Path],revie
   # One session cannot close both up and down: a report of the previous day's
   # fall ("Indices close in red") beside today's rise is a different session.
   moves={cse_direction(x['article'].get('headline','')) for x in members}-{''}
+  # An editor who signed every report of the session has already settled it.
+  if all(str(x['assessment'].get('reason','')).startswith('SIGNED') for x in members):continue
   if len(observed)>1 or len(moves)>1:
    for x in members:
     x['assessment'].update(decision='REVIEW',reason='CONFLICTING_SAME_CSE_SESSION_NUMBERS')

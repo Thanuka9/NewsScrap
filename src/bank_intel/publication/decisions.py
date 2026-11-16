@@ -15,7 +15,9 @@ OTHER_FIN = re.compile(r'(?i)\b(?:finance plc|finance company|asset finance|hnb 
 # Financial crime and the laws against it: schemes CBSL warns about, illicit transfers, AML legislation.
 FINANCIAL_CRIME = re.compile(r'(?i)\b(?:pyramid|ponzi|prohibited schemes?|financial crimes? investigation|fcid|illegal (?:fund|money|foreign exchange) transfers?|'
                              r'hawala|undiyal|unauthori[sz]ed (?:deposits?|finance)|beneficial owner\w*|proceeds of crime|trusts? \(?amendment\)? bill|trust bill|fatf|mutual evaluation|'
-                             r'online (?:financial )?fraud|financial fraud|cyber fraud|investment scam|online scam|co.?op\w*(?: society)? fraud|cooperative fraud)\b')
+                             r'online (?:financial )?fraud|financial fraud|cyber fraud|investment scam|online scam|co.?op\w*(?: society)? fraud|cooperative fraud|'
+                             # A freezing order on a criminal's property or accounts (16 Nov 2026).
+                             r'freezing order|(?:property|properties|assets?|accounts?|vehicles?)\b.{0,60}\bfrozen|frozen\b.{0,30}\b(?:property|assets?|accounts?))\b')
 # Loans and grants from multilateral lenders are sovereign financing facts.
 MULTILATERAL = re.compile(r'(?i)\b(?:adb|asian development bank|world bank|aiib|jica)\b.{0,60}\b(?:loans?|grants?|financing|budget support|facility|tranche|disburse\w*)\b'
                           r'|\b(?:loans?|grants?|financing|budget support)\b.{0,60}\b(?:adb|asian development bank|world bank|aiib|jica)\b')
@@ -30,7 +32,7 @@ FISCAL_MEASURE = re.compile(r'(?i)\b(?:levy|levies|cess|vat|value added tax|tax 
                             r'.{0,40}\b(?:levy|levies|cess|vat|value added tax|tax break|tax holiday|tax exemptions?|import (?:tax|taxes|duty|duties))\b'
                             r'|\bforegone revenue\b|\bforego\w*\b.{0,40}\b(?:revenue|tax)|\brevenue (?:loss|cost)\b')
 TRADE_DEAL = re.compile(r'(?i)\b(?:FTAs?|free trade agreements?|economic partnership|CEPAs?|ETCA|trade agreements?|trade pact)\b')
-MACRO_FACT = re.compile(r'(?i)\bpublic debt\b|\bdebt.to.gdp\b|\banother IMF\b|\bIMF (?:deal|programme|program|EFF|review|tranche)\b|\bprimary (?:balance|surplus)\b'
+MACRO_FACT = re.compile(r'(?i)\bpublic debt\b|\b(?:annual )?borrowing plan\b|\bISBs?\b|\binternational sovereign bonds?\b|\bdebt.to.gdp\b|\banother IMF\b|\bIMF (?:deal|programme|program|EFF|review|tranche)\b|\bprimary (?:balance|surplus)\b'
                         r'|\bvehicle (?:registrations?|imports?)\b|\bpublic.private partnership\b|\bPPP (?:bill|act|law)\b')
 SOE = re.compile(r'(?i)\b(?:SriLankan(?: Airlines)?|national carrier|CPC|Ceylon Petroleum|CEB|Ceylon Electricity|SOEs?|state.owned enterprises?|state enterprises?)\b')
 SOE_STRAIN = re.compile(r'(?i)\b(?:loss\w*|treasury|burden|debts?|restructur\w*|bail\w*|recapitali[sz]\w*|privati[sz]\w*|subsid\w*)\b')
@@ -47,7 +49,7 @@ BUDGET_OTHER = re.compile(r'(?i)\b(?:health|hospitals?|education|schools?|univer
                           r'salar\w*|wages?|roads?|expressways?|railways?|housing|sports?|culture|arts|religio\w*|agricultur\w*|farmers?|fisher\w*|'
                           r'tourism|elderly|disab\w*|children|women|youth)\b')
 # A listed company's results, which the editor carries every time ('CIC Holdings Sept quarter net profit').
-LISTED_RESULTS = re.compile(r'(?i)\b(?:net profit|profits?|pat|pbt|revenue|earnings|results?|turnover)\b|\b(?:posts?|records?|reports?|delivers?)\b.{0,30}\bgrowth\b')
+LISTED_RESULTS = re.compile(r'(?i)\b(?:net profit|net loss|losses?|profits?|pat|pbt|revenue|earnings|results?|turnover)\b|\b(?:posts?|records?|reports?|delivers?)\b.{0,30}\bgrowth\b')
 RESULT_PERIOD = re.compile(r'(?i)\b(?:plc|holdings|group|quarter|quarterly|1h|2q|3q|q[1-4]|first.half|nine.month|9m|half.year|fy\s?\d\d|1hfy\d\d)\b')
 # A finance company named as written ('Alliance Finance'), not the Finance Ministry or a Finance Minister.
 NAMED_FINANCE = re.compile(r'\b(?<!Deputy )(?<!State )(?<!Public )[A-Z][A-Za-z]+ Finance\b(?! (?:Minist|Commission|Committee|Secretar|Bill|Act|Division|Department))')
@@ -118,7 +120,9 @@ def decide(r: dict) -> dict:
     or re.search(r'(?i)\brelocat\w*\b.{0,40}\bbranch|\bbranch\b.{0,40}\brelocat\w*',h):
   result['reason']='LOW_MATERIALITY_PROMOTIONAL';return result
  # Corporate sport and market ceremonies are not financial developments.
- if re.search(r'\b(?:netball|cricket|rugby|football|volleyball|athletics|tournament|championship|division title|rings? (?:the )?(?:opening|closing) bell|bell.ringing)\b',h,re.I):
+ if re.search(r'\b(?:netball|cricket|rugby|football|volleyball|basketball|badminton|hockey|tennis|table tennis|golf|swimming|chess|carrom|'
+              r'regatta|marathon|athletics|tournament|championship|division title|(?:sports?|basketball|cricket|rugby) team|'
+              r'rings? (?:the )?(?:opening|closing) bell|bell.ringing)\b',h,re.I):
   result['reason']='LOW_MATERIALITY_PROMOTIONAL';return result
  # A match result that names banks ("CDB and HNB 'A' qualify for final", 13 Nov 2026):
  # the sport is only in the text, so read the opening as well.
