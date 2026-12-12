@@ -43,10 +43,13 @@ def _days_apart(a: dict, b: dict) -> int:
 
 def same_story(a: dict, b: dict) -> bool:
     """True only for near-identical meaning about a shared organisation, a day apart at most."""
-    from .identity import entities, organisations, event_types, main_type
+    from .identity import entities, organisations, event_types, main_type, GENERIC_CAPS
     if _days_apart(a, b) > 1:
         return False
-    if not organisations(entities(a) & entities(b)):
+    # A generic word is no shared organisation: 'board' joined ComBank's property arm and
+    # Ceylon Guardian's board appointments, two near-identical announcements (2 Dec 2026).
+    shared = {s for s in entities(a) & entities(b) if not (s.startswith('name:') and s[5:] in GENERIC_CAPS)}
+    if not organisations(shared):
         return False
     ta, tb = event_types(a), event_types(b)
     if ta and tb and main_type(ta) != main_type(tb):

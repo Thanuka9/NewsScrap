@@ -10,7 +10,6 @@ from datetime import date, datetime
 from pathlib import Path
 from statistics import mean
 
-
 PROJECT_ROOT = (
     Path(__file__)
     .resolve()
@@ -63,13 +62,11 @@ def parse_args():
     )
     return p.parse_args()
 
-
 def parse_float(value):
     try:
         return float(value)
     except (TypeError, ValueError):
         return None
-
 
 def date_from_review_filename(path: Path) -> str | None:
     stem = path.stem
@@ -85,7 +82,6 @@ def date_from_review_filename(path: Path) -> str | None:
         return value
     except ValueError:
         return None
-
 
 def load_rows(
     *,

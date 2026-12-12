@@ -66,7 +66,14 @@ def is_material_follow_up(row: dict, previous: dict) -> bool:
 
 OUTCOME=re.compile(r'(?i)\b(?:oversubscri\w*|allot\w*|listed|listing|approv\w*|reject\w*|complet\w*|signs?|signed|'
                    r'opens?|opened|closes?|closed|default\w*|downgrad\w*|upgrad\w*|assign\w*|withdraw\w*|cancel\w*|suspend\w*|takes? action|'
-                   r'fines?|fined|penal\w*)\b')
+                   r'fines?|fined|penal\w*|'
+                   # A regulator's response to a sent story is news ("CBSL responds: IMF reveals NDB ...",
+                   # 9 Dec 2026, was dropped as the 8 Dec story).
+                   r'respond\w*|response|clarif\w*|den(?:y|ies|ied)|refut\w*|rebut\w*)\b')
+
+
+WEEKLY_LIQUIDITY=re.compile(r'(?i)\bmoney.market liquidity\b')
+WEEK_ENDING=re.compile(r'(?i)\bweek (?:ending|ended|to) (\d{1,2}) ([a-z]{3,9})\b')
 
 
 def new_development(row:dict,previous:dict)->bool:
@@ -74,8 +81,21 @@ def new_development(row:dict,previous:dict)->bool:
  h=str(row.get('headline') or '')
  reported=str(previous.get('summary') or previous.get('body') or '')
  old=str(previous.get('headline') or '')+' '+reported
+ # Weekly reports often repeat the previous week's figure in their opening paragraph.
+ if WEEKLY_LIQUIDITY.search(h) and WEEKLY_LIQUIDITY.search(str(previous.get('headline') or '')):
+  current_week=WEEK_ENDING.search(str(row.get('body') or row.get('summary') or '')[:900])
+  prior_week=WEEK_ENDING.search(reported[:900])
+  if current_week and prior_week:
+   def week(match):
+    return int(match[1]),match[2][:3].casefold()
+   if week(current_week)!=week(prior_week):return True
  known=figures(old)
  if any(not any(_close(f,k) for k in known) for f in figures(h)):return True
+ # Percentages too: 'CBC Finance to list 14.50-pct debentures' after the sent 'to raise Rs. 1 b' and
+ # its rating was marked a repeat; the coupon is new (3 Dec 2026). An editor compares it.
+ pct=lambda text:{float(x) for x in re.findall(r'(\d+(?:\.\d+)?)\s*(?:-\s*pct\b|%|\s*per\s*cent\b|\s*percent\b)',text,re.I)}
+ # Rounded reports of one figure ('3.6-pct' for a sent 3.59%) are the same figure.
+ if any(all(abs(x-y)>0.051 for y in pct(old)) for x in pct(h)):return True
  # A headline-only sent record cannot show which outcomes were reported.
  if not reported.strip():return False
  return any(m.group().casefold()[:6] not in old.casefold() for m in OUTCOME.finditer(h))

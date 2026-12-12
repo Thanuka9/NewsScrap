@@ -83,3 +83,13 @@ sources:
     generic_limit: 200
     url: https://economynews.lk/
     section_url: https://economynews.lk/wp-json/wp/v2/posts
+  ada_derana:
+    source_code: SRC010
+    name: Ada Derana
+    section_name: Latest news
+    enabled: true
+    production_status: ACTIVE
+    acquisition_method: GENERIC
+    generic_limit: 200
+    url: https://www.adaderana.lk/hot-news/
+    section_url: https://www.adaderana.lk/hot-news/

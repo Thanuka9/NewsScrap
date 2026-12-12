@@ -3,6 +3,7 @@ from datetime import datetime
 import json
 from zoneinfo import ZoneInfo
 from .identity import canonical, publisher_article_id
+from bank_intel.common.file_cache import read_text as read_cached_text  # small files, read through one cache (7 Dec 2026)
 
 
 def load_collection_metadata(root, date_strings=()):
@@ -23,7 +24,7 @@ def load_collection_metadata(root, date_strings=()):
         if not source.is_dir():continue
         for day in set(date_strings):
             for path in (source/day).glob('*/v001.json'):
-                entry=json.loads(path.read_text(encoding='utf-8-sig'))
+                entry=json.loads(read_cached_text(path, encoding='utf-8-sig'))
                 key=canonical(entry.get('source_url',''))
                 if not key or key in result:continue
                 result[key]={'published_at':entry.get('published_at',''),

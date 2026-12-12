@@ -45,9 +45,9 @@ supervisory_relevance:
     required: true
     frozen: true
 
-    model_id: "stage_a_v9_editorial_epoch3"
+    model_id: "stage_a_auto_20261116_selected"
 
-    model_path: "data/processed/relevance_two_stage/supervisory_relevance_v9_editorial_stage_a/best_model"
+    model_path: "data/processed/relevance_two_stage/supervisory_relevance_auto_20261116_stage_a/best_model"
 
     tokenizer_name: ""
 
@@ -69,9 +69,11 @@ supervisory_relevance:
 
     # Deployed 2026-11-02 on held-out days 28-30 Oct (531 articles): KEEP recall
     # 0.89 against v7's 0.70, precision 0.44 against 0.33. Scored at 5 body chunks.
+    # Deployed 2026-11-23 by held-out selection on 19, 20 and 23 Nov (865 articles, 165 kept by the editor):
+    # KEEP recall 0.836 against v9's 0.721, precision 0.611 against 0.601 (data/review/model_selection/).
     experiment_name: "stage_a_v8_editorial_lr1e-05_chunks3_sched4_seed42"
     expected_best_epoch: 3
-    expected_validation_macro_f1: 0.8573
+    expected_validation_macro_f1: 0.7842
 
     provenance_status: "AI_ASSISTED_PROVISIONAL"
     production_role: "OPERATIONAL_RELEVANCE_FILTER"
@@ -276,3 +278,18 @@ cluster_profiling:
 
 story_ranker:
   model_path: "data/processed/story_ranker"
+
+# ============================================================
+# SECOND LOOK (adds to the review queue, decides nothing)
+# ============================================================
+# A TF-IDF + logistic regression model reads every article the decision step
+# excluded and sends to review those it is confident the editor keeps. Tested
+# 3 Dec 2026 on 944 unseen articles (27 Nov-1 Dec): recovered 8 of the 16 kept
+# stories FinBERT dropped for about 10 extra articles a day. The threshold was
+# chosen on 12-26 Nov (scripts/evaluate_stage_a_rescue.py). The weekly retrain
+# refits the model on all sent editions (scripts/train_second_look.py).
+
+second_look:
+  enabled: true
+  model_path: "data/processed/second_look"  # holds model.joblib and metadata.json
+  threshold: 0.375

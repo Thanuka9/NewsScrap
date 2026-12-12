@@ -14,14 +14,17 @@ SOURCES = {
  'Ceylon Today': ('ceylontoday.lk',),
  'EconomyNext': ('economynext.com',),
  'EconomyNews': ('economynews.lk',),
+ 'Ada Derana': ('adaderana.lk',),
 }
 
 SOURCE_KEYS = {
  'Daily FT': 'daily_ft', 'Daily Mirror': 'daily_mirror', 'Daily News': 'daily_news',
  'The Morning': 'the_morning', 'The Island': 'island', 'NewsFirst': 'newsfirst',
  'Ceylon Today': 'ceylon_today', 'EconomyNext': 'economynext', 'EconomyNews': 'economynews',
+ 'Ada Derana': 'ada_derana',
 }
-SOURCE_START_DATES = {'EconomyNext': '2026-10-29', 'EconomyNews': '2026-10-29'}
+# Ada Derana: collected from 4 Dec 2026 (Steve Hanke on CBSL inflation, 2 Dec, ran on no collected paper).
+SOURCE_START_DATES = {'EconomyNext': '2026-10-29', 'EconomyNews': '2026-10-29', 'Ada Derana': '2026-12-04'}
 
 
 def sources_for_date(report_date) -> dict:
@@ -78,6 +81,12 @@ MARKET_HEADLINE=re.compile(r'\b(?:aspi|cse|stocks|bourse|indices|stock market)\b
 def closing_levels(article: dict) -> list[str]:
  # Index levels in the opening text, the close first; two sessions never close alike.
  return re.findall(r'\b(?:1[5-9]|2[0-9]),\d{3}\.\d{1,2}\b',str(article.get('body') or article.get('summary') or '')[:600])
+
+
+def aspi_report(article: dict) -> bool:
+ """A report that quotes the All Share Price Index in its headline or opening text."""
+ text=str(article.get('headline') or '')+' '+str(article.get('body') or article.get('summary') or '')[:600]
+ return bool(re.search(r'(?i)\bASPI\b|All Share Price Index',text))
 
 
 def reported_aspi_fall(article: dict) -> str:
@@ -164,7 +173,9 @@ def _event_key(article: dict) -> str:
  # Only an observed close is merged, never a broad market description.
  if (MARKET_HEADLINE.search(h) or re.search(r'\b(?:aspi|all share price index)\b',body[:120])) and not opening_market_update(article):
   reported=('yesterday' in body and re.search(r'\b(?:aspi|all share price index)\b',body)) or (
-   re.search(r'\b(close|closed|ended|ends|slips?|falls?|down|slide|plummet|red|declin)',h) and (closing_levels(article) or 'closed' in body[:200]))
+   re.search(r'\b(close|closed|ended|ends|slips?|falls?|down|slide|plummet|red|declin)',h) and (closing_levels(article) or 'closed' in body[:200]
+   # 'The bourse dipped 0.27 percent on Tuesday' (EconomyNext, 17 Nov 2026) reports the close too.
+   or re.search(r'\b(?:dipped|slipped|fell|declined|ended)\b(?:[^.]|\.(?=\d)){0,40}?\bper\s?cent\b[^.]{0,20}?\bon (?:'+'|'.join(WEEKDAYS)+r')\b',body[:200])))
   session=session_date(article) if reported else None
   if session:return 'CSE_DAILY_SESSION_'+session.isoformat()
  return ''
@@ -198,7 +209,7 @@ EVENT_TYPES=(
  ('FRAUD_CYBER',r'\b(?:fraud\w*|scams?|cyber\w*|breach|attacks?|phishing|deepfake|money laundering|vulnerabilit\w*)\b'),
  ('PARTNERSHIP',r'\b(?:partner\w*|join forces|tie.up|mou|agreement|bancassurance|collaborat\w*|alliance)\b'),
  ('PRODUCT',r'\b(?:launch\w*|introduc\w*|unveil\w*|offers?|cards?|app|platform|leasing|loans?|scheme)\b'),
- ('POLICY',r'\b(?:budget|tax\w*|cabinet|bill|act|regulat\w*|directions?|circular|imf|policy|reform)\b'),
+ ('POLICY',r'\b(?:budget|tax\w*|cabinet|bill|act|regulat\w*|directions?|circular|imf|policy|reform|rate rises?|rate hikes?|rate cuts?)\b'),
 )
 # Series whose consecutive releases share wording but differ in their figures.
 SERIES=('MARKET','STATISTIC','AUCTION')
@@ -219,10 +230,13 @@ def series_topics(article: dict) -> set[str]:
 GENERIC_NAME={'sri','lanka','lankan','lankans','colombo','the','a','an','of','and','in','on','for','to','at','by','with','as','is',
  # Financial-reporting acronyms, not organisations.
  'pat','pbt','eps','npl','npls','ytd','yoy','gdp','ceo','cfo','coo','ipo','sme','smes','fdi','ppp',
+ # Rating words: 'Lanka Rating Agency' made S&P's sovereign upgrade a repeat of a microfinance rating (30 Nov 2026).
+ 'rating','agency','outlook','sovereign','upgrade','upgrades',
  'plc','ltd','limited','ratings','group','company','co','holdings','bank','banks','banking','corporation','rs','lkr','us','usd',
  'mr','ms','dr','govt','government','president','minister','ministry','says','new','first','this','it','from',
  'monday','tuesday','wednesday','thursday','friday','saturday','sunday','january','february','march','april','may',
  'june','july','august','september','october','november','december','sept','oct','nov'}
+GENERIC_NAME|={'bill','bills','act','acts','amendment','amendments','law','laws'}
 # Words too common in business headlines to identify a specific story.
 COMMON_WORDS={'sri','lanka','lankan','bank','banks','new','first','plc','says','said','rs','bn','mn','million','billion',
  'year','years','month','months','week','sector','market','markets','growth','amid','after','over','with','from',
@@ -349,7 +363,13 @@ def main_type(types: set[str]) -> str:
 def organisations(names: set[str]) -> set[str]:
  """Distinct organisations: a name word already inside a registry name is an alias."""
  registered=[n for n in names if not n.startswith('name:')]
- return set(registered)|{n for n in names if n.startswith('name:') and not any(n[5:] in r for r in registered)}
+ # An acronym of a registered name is the same organisation: 'hnb' is 'hatton national bank plc'
+ # (HNB's vehicle-leasing tie-up looked like a two-party deal with its concert sponsorship, 4 Dec 2026).
+ def initials(name):
+  return ''.join(w[0] for w in re.findall(r'[a-z0-9]+',name) if w not in ('plc','ltd','limited','of','the','and','pvt','private'))
+ acronyms={initials(r) for r in registered}
+ return set(registered)|{n for n in names if n.startswith('name:') and not any(n[5:] in r for r in registered)
+                         and n[5:] not in acronyms}
 
 
 def _date(article: dict):
@@ -410,7 +430,20 @@ def words_in_facts(a: dict, b: dict) -> float:
 
 GENERIC_CAPS={'budget','sri','lanka','lankan','lankans','sl','govt','government','board','bank','banks','central','economy','economic',
  'cabinet','parliament','president','minister','ministry','new','from','beyond','what','how','why','will','the','and','for','with',
- 'national','state','public','global','independent','director','directors','chairman','ceo','md','plc','group','holdings'}
+ 'national','state','public','global','independent','director','directors','chairman','ceo','md','plc','group','holdings',
+ # Places name no institution: 'Asia' joined ComBank's debit-card ranking to its Payable TAP
+ # launch, and 'Port City' a construction contract to Prime Melwa's status (19 Nov 2026).
+ 'asia','south','city','port','colombo','pacific',
+ # Award-ceremony words: HNB Life's National Sales Awards are not CDB's (25 Nov 2026).
+ 'award','awards','sale','sales','slim','winner','winners','wins','excellence','ceremony',
+ # Sector words: CBC Finance's branch is not UB Finance's, HNB General is not SLIC General (2 Dec 2026).
+ 'finance','general','insurance','life'}
+# Kinds of law: the Sri Lanka Cricket Bill is not the Foreign Terrorist Fighters Bill (7 Dec 2026).
+GENERIC_CAPS|={'bill','bills','act','acts','amendment','amendments','law','laws'}
+
+
+UBIQUITOUS_ORGS={'central bank of sri lanka','cbsl','imf','international monetary fund','government of sri lanka',
+ 'ministry of finance','treasury','parliament','cabinet','world bank'}
 
 
 MONTH_STEMS={m[:3] for m in MONTHS}
@@ -433,6 +466,24 @@ RESULT_WORDS=re.compile(r'(?i)\b(?:profit|pat|pbt|earnings|results|revenue|total
                         r'performance|first.half|second.half|half.year|[1-4]q|q[1-4]|1h|2h|9m|\d+.months?)\b')
 
 
+def lead_name(article: dict) -> str:
+ '''The first proper name in a headline: who the story is about ('SDB' in 'SDB bank partners Ideal Motors').'''
+ for w in re.findall(r"\b[A-Z][A-Za-z&'’-]+",str(article.get('headline') or '')):
+  w=re.sub(r"['’]s$","",w).casefold()
+  if len(w)>1 and w not in GENERIC_CAPS and w not in GENERIC_NAME and w[:3] not in MONTH_STEMS:return w
+ return ''
+
+
+def different_parties(a: dict, b: dict) -> bool:
+ '''Two tie-ups led by different companies that share only the partner: SDB bank's
+ deal with Ideal Motors is not Siyapatha Finance's (7 Dec 2026).'''
+ if main_type(event_types(a))!='COMMERCIAL' or main_type(event_types(b))!='COMMERCIAL':return False
+ na,nb=lead_name(a),lead_name(b)
+ if not na or not nb or na==nb:return False
+ text=lambda x:(str(x.get('headline') or '')+' '+_lead(x)).casefold()
+ return not re.search(r'\b'+re.escape(na)+r'\b',text(b)) and not re.search(r'\b'+re.escape(nb)+r'\b',text(a))
+
+
 def possible_repeat(a: dict, b: dict, max_gap_days: int=14) -> bool:
  '''A reworded follow-up of a sent story ('Seylan crosses Rs 1 tn in assets' after
  'Seylan nine-month profit'). It goes to an editor; it is never dropped on this alone.'''
@@ -443,6 +494,7 @@ def possible_repeat(a: dict, b: dict, max_gap_days: int=14) -> bool:
  # Two loans for stated, different purposes ('macro recovery', 'social protection') are two loans.
  fa,fb=financing_identity(a),financing_identity(b)
  if fa.get('purposes') and fb.get('purposes') and not fa['purposes']&fb['purposes']:return False
+ if different_parties(a,b):return False
  names=headline_names(a)&headline_names(b)
  if len(names)>=2:return True
  if names and RESULT_WORDS.search(str(a.get('headline') or '')) and RESULT_WORDS.search(str(b.get('headline') or '')) and abs((da-db).days)<=10:return True
@@ -511,6 +563,8 @@ def wording_overlap(a: dict, b: dict) -> float:
  return len(ta&tb)/min(len(ta),len(tb)) if ta and tb else 0.0
 
 
+RATE_DECISION_HEADLINE=re.compile(r'(?i)\b(?:rate (?:hike|rise|cut|increase)|(?:raise|cut|hike) rates?\b|tighten(?:ing)? (?:policy|further))\b')
+PRICE_INDEX_HEADLINE=re.compile(r'(?i)\b(?:ccpi|ncpi|consumer price index)\b')
 BOND_SESSION=re.compile(r'(?i)\b(?:secondary (?:bond )?market|bond (?:market )?yields?|long.end yields?|yields? (?:edge|drop|fall|rise|decline|consolidate|continue|see)|yield curve)\b')
 BUDGET_WORD=re.compile(r'(?i)\bbudget\b')
 # Presented in Parliament on 12 Nov 2026. Before it, Budget stories are previews.
@@ -545,9 +599,20 @@ def same_event(a: dict, b: dict, max_gap_days: int=7) -> bool:
  # Aggregate exports and a sector's export release are distinct observations.
  if 'export' in str(a.get('headline','')).lower() and 'export' in str(b.get('headline','')).lower():
   if export_scope(a) != export_scope(b):return False
+ # A policy decision or recommendation is a different event from a price index release.
+ ha,hb=(str(x.get('headline') or '') for x in (a,b))
+ if any(RATE_DECISION_HEADLINE.search(x) and not PRICE_INDEX_HEADLINE.search(x)
+        and PRICE_INDEX_HEADLINE.search(y) and not RATE_DECISION_HEADLINE.search(y)
+        for x,y in ((ha,hb),(hb,ha))):return False
  # Two different rupee quotes are two different trading days.
  qa,qb=rupee_quote(a),rupee_quote(b)
  if qa and qb and qa!=qb:return False
+ # Two ASPI closes with no level in common are two sessions, however alike the move:
+ # Thursday's 0.17% fall to 20,871.02 was held back as Wednesday's sent 0.17% fall to
+ # 20,905.89 (11 Dec 2026), including a broker's report with no session signature.
+ if aspi_report(a) and aspi_report(b):
+  la,lb=closing_levels(a),closing_levels(b)
+  if la and lb and not set(la)&set(lb):return False
  # A weekly series counts on: 'fourth straight week' (16 Nov) is not 'third straight week' (9 Nov).
  wa,wb=(re.search(r'(?i)\b(\w+)\s+(?:straight|consecutive|successive|running)\s+weeks?\b',str(x.get('headline') or '')) for x in (a,b))
  if wa and wb and wa.group(1).casefold()!=wb.group(1).casefold():return False
@@ -596,11 +661,16 @@ def same_event(a: dict, b: dict, max_gap_days: int=7) -> bool:
  if ka.startswith('CSE_DAILY_SESSION_') and kb.startswith('CSE_DAILY_SESSION_'):
   la,lb=closing_levels(a),closing_levels(b)
   if la and lb and la[0]==lb[0]:return True
+  # Two sessions that moved by different amounts are two sessions: Tuesday's 0.27%
+  # slide is not Monday's sent 1.32% fall, however alike the wording (18 Nov 2026).
+  pa,pb=(set(re.findall(r'(\d+\.\d+)\s*(?:-\s*pct|%|\s*percent)',str(x.get('headline') or '').casefold())) for x in (a,b))
+  if pa and pb and not pa&pb:return False
  da,db=_date(a),_date(b)
  gap=abs((da-db).days) if da and db else None
  if gap is not None and gap>max_gap_days:return False
  ta,tb=event_types(a),event_types(b)
  if ta and tb and main_type(ta)!=main_type(tb):return False
+ if different_parties(a,b):return False
  ea,eb=entities(a),entities(b)
  shared=ea&eb
  # Older sent records keep only the headline; look for the other report's
@@ -617,7 +687,11 @@ def same_event(a: dict, b: dict, max_gap_days: int=7) -> bool:
  if (ta|tb)&set(SERIES) and not (ta|tb)-set(SERIES)-{'POLICY'}:
   # A new release or session repeats the wording but not the figures.
   needed=1 if gap==0 else 2
-  related=bool(shared) or bool(series_topics(a)&series_topics(b)) or overlap>=0.2
+  # The IMF or the Central Bank alone does not relate two statistics: one staff report
+  # gave 'inflation most volatile among 34 targeters' and 'growth past 5%' on one day,
+  # sharing only a '5' in the text (8 Dec 2026). They count with a shared headline figure.
+  ubiquitous_only=bool(shared) and all(s.split(':',1)[-1] in UBIQUITOUS_ORGS for s in shared)
+  related=(bool(shared) and (not ubiquitous_only or headline_common>=1)) or bool(series_topics(a)&series_topics(b)) or overlap>=0.2
   # A shared headline figure across days can be a standing target (the 5%
   # inflation target), not the same release; require similar wording too.
   goal=re.compile(r'(?i)\b(?:targets?|goals?|aims?|forecasts?|projections?|projected|expects?|achievable|ready for)\b')
@@ -632,6 +706,9 @@ def same_event(a: dict, b: dict, max_gap_days: int=7) -> bool:
  # shared name ('HNB') joins HNB Finance's leasing with HNB PLC's motor deal.
  if gap is not None and (gap<=1 and wording_overlap(a,b)>=0.45 or gap==0 and wording_overlap(a,b)>=0.40) \
     and ({o for o in organisations(shared) if not o.startswith('name:') and 'fitch' not in o} or len(headline_names(a)&headline_names(b))>=2):return True
+ # A generic word ('board') shared by two appointments at different companies is no
+ # shared institution (George Steuart's director matched NDB, SDB and MBSL, 19 Nov 2026).
+ shared={s for s in shared if not (s.startswith('name:') and s[5:] in GENERIC_CAPS)}
  if shared:
   if headline_common or common>=2:return True
   # Same day, both headlines naming the same person and organisation ('Ravi ... HSBC').
@@ -644,7 +721,10 @@ def same_event(a: dict, b: dict, max_gap_days: int=7) -> bool:
      and any(not o.startswith('name:') for o in organisations(shared)):return True
   # Two named counterparties together (bank + partner) identify a deal.
   orgs=organisations(shared)
-  if len(orgs)>=2 and any(not o.startswith('name:') for o in orgs) and (ta&tb or overlap>=0.3):return True
+  # The Central Bank and the IMF appear in most macro stories; together they are no deal
+  # ('IMF tranche expected before year-end: CBSL' was hidden as a 17 Nov COPF comment, 23 Nov 2026).
+  dealers={o for o in orgs if not o.startswith('name:') and o not in UBIQUITOUS_ORGS}
+  if len(orgs)>=2 and dealers and (ta&tb or overlap>=0.3):return True
   return False
  return overlap>=0.6 and (gap==0 or common>=1)
 
@@ -667,7 +747,13 @@ def financing_identity(article: dict) -> dict:
   'skills':r'skills development|vocational|technical education|tvet',
   'energy':r'energy|electricity|power grid',
   'transport':r'transport|railway|highway',
+  # The $100 m agricultural value-chain loan is not the $200 m MSME loan (2 Dec 2026).
+  'agriculture':r'agricultur|agri.value|agri.food|farmers?\b',
+  'msme':r'\bmsmes?\b|micro, small and medium',
  }.items() if re.search(pattern,text)}
+ # 'Policy-based loan' is a loan type: with a stated sector it is not a macro-recovery purpose
+ # (the agriculture and MSME programmes both have one, 2 Dec 2026).
+ if len(purposes)>1 and not re.search(r'macro.recovery|economic recovery',text):purposes.discard('macro_recovery')
  h=str(article.get('headline','')).casefold()
  stage=('cabinet_approval' if 'cabinet' in h and re.search(r'approv|clear',h) else
         'disbursement' if re.search(r'disburs|releases? funds',h) else
@@ -693,3 +779,68 @@ def explain_match(a: dict, b: dict) -> str:
   evidence='; '.join(parts)
  edition=b.get('edition_date') or str(b.get('publication_date') or '')[:10] or 'earlier edition'
  return f"{edition}: \"{str(b.get('headline') or '')[:90]}\" ({evidence})"
+
+
+# ---------------------------------------------------------------------------
+# Remembered features (7 Dec 2026). The release gate compares every article
+# with every sent story (about 900 x 2,000 pairs), and each comparison worked
+# out the same names, figures and words from the same texts again: 14-18 of
+# its minutes. Each function below now remembers its answer for the exact text
+# fields it reads and hands back a fresh copy, so callers see what they always
+# saw. NEWS_IDENTITY_MEMO=0 turns this off.
+import functools as _functools
+import os as _os
+
+MEMO_ENABLED = _os.environ.get('NEWS_IDENTITY_MEMO', '1') != '0'
+MEMO_LIMIT = 200_000
+_MEMO_STORES: list[dict] = []
+
+
+def _remember(function, key, copy=lambda value: value):
+ store: dict = {}
+ _MEMO_STORES.append(store)
+
+ @_functools.wraps(function)
+ def remembered(arg):
+  if not MEMO_ENABLED:
+   return function(arg)
+  try:
+   k = key(arg)
+   value = store[k]
+  except KeyError:
+   if len(store) >= MEMO_LIMIT:
+    store.clear()
+   value = store[k] = function(arg)
+  except (TypeError, AttributeError):  # an unhashable or unusual input: work it out directly
+   return function(arg)
+  return copy(value)
+ remembered.uncached = function
+ return remembered
+
+
+def clear_memo() -> None:
+ for store in _MEMO_STORES:
+  store.clear()
+
+
+def _body(article: dict):
+ return article.get('body') or article.get('summary')
+
+
+_set_copy = set
+canonical = _remember(canonical, key=lambda url: url)
+publisher_article_id = _remember(publisher_article_id, key=lambda url: url)
+url_headline = _remember(url_headline, key=lambda url: url)
+content_tokens = _remember(content_tokens, key=lambda text: text, copy=_set_copy)
+figures = _remember(figures, key=lambda text: text, copy=_set_copy)
+event_types = _remember(event_types, key=lambda a: a.get('headline'), copy=_set_copy)
+headline_names = _remember(headline_names, key=lambda a: a.get('headline'), copy=_set_copy)
+headline_phrases = _remember(headline_phrases, key=lambda a: a.get('headline'), copy=_set_copy)
+acronyms = _remember(acronyms, key=lambda a: a.get('headline'), copy=_set_copy)
+people = _remember(people, key=lambda a: (a.get('headline'), _body(a)), copy=_set_copy)
+# The registry is part of the answer: a test that swaps it gets its own entries.
+entities = _remember(entities, key=lambda a: (a.get('headline'), _body(a), id(_registry())), copy=_set_copy)
+event_signature = _remember(event_signature, key=lambda a: (a.get('headline'), _body(a), a.get('publication_date'),
+                                                            a.get('edition_date')))
+financing_identity = _remember(financing_identity, key=lambda a: (a.get('headline', ''), _body(a)),
+                               copy=lambda v: {'purposes': set(v['purposes']), 'stage': v['stage']} if v else {})

@@ -43,6 +43,9 @@ $Mutex = New-Object System.Threading.Mutex(
 )
 
 $HasMutex = $false
+$BriefRunStarted = $false
+# Set once the pipeline has produced a brief (exit 0, or 2 = held for review).
+$BriefBuilt = $false
 
 function Write-RunStatus {
     param(
@@ -241,6 +244,9 @@ try {
         Write-Host "NEWS DAILY RUN: $Decision"
         exit 0
     }
+    # Only a run that goes on to build the brief starts the retrain afterwards
+    # (17 Nov 2026: a 07:54 logon run skipped as SKIP_EARLY had started it).
+    $BriefRunStarted = $true
 
     # Daily backup of sent editions, sign-offs, state and config (keep 30).
     # A failed backup alerts but does not stop the day's edition.
@@ -292,6 +298,7 @@ Freeze       : PASS
                 $PipelineExitCode = Invoke-Pipeline -ReuseCollection $true
             }
         }
+        $BriefBuilt = ($PipelineExitCode -eq 0 -or $PipelineExitCode -eq 2)
     }
     finally {
         Pop-Location
@@ -302,6 +309,30 @@ Freeze       : PASS
         Tee-Object -FilePath $LogFile -Append | Out-Null
     if ($LASTEXITCODE -eq 3) {
         $null = Send-DesktopAlert -Title "News source problem ($RunDate)" -Text "A source looks blocked or far below normal; see data\source_status\source_health.json"
+    }
+
+    # English shadow reviewer (8 Dec 2026): decides the morning edition beside the real review
+    # and scores the days already signed. Shadow only, in its own hidden process: it never
+    # changes, holds or sends an edition, and its failure never affects this run.
+    # 9 Dec 2026: started without waiting, it was killed when this task ended a second later
+    # (empty log). It takes under a minute; wait up to four, then carry on regardless.
+    if ($BriefBuilt) {
+        try {
+            $ShadowLog = Join-Path $Root ("data\logs\auto_review_" + $RunDate + ".log")
+            $ShadowProc = Start-Process -FilePath $Python -WorkingDirectory $Root -WindowStyle Hidden -PassThru `
+                -ArgumentList @('-u', ('"' + (Join-Path $Root "scripts\auto_review.py") + '"'), 'daily', '--date', $RunDate) `
+                -RedirectStandardOutput $ShadowLog -RedirectStandardError ($ShadowLog -replace '\.log$', '.err.txt')
+            Add-Content -Path $LogFile -Value "`n[SHADOW REVIEW STARTED] $(Get-Date -Format o)"
+            if ($ShadowProc.WaitForExit(240000)) {
+                Add-Content -Path $LogFile -Value "[SHADOW REVIEW FINISHED] $(Get-Date -Format o)"
+            }
+            else {
+                Add-Content -Path $LogFile -Value "[SHADOW REVIEW STILL RUNNING AFTER 4 MIN; NOT WAITING] $(Get-Date -Format o)"
+            }
+        }
+        catch {
+            Add-Content -Path $LogFile -Value "`n[SHADOW REVIEW NOT STARTED] $($_.Exception.Message)"
+        }
     }
 
     if ($PipelineExitCode -eq 2) {
@@ -465,10 +496,35 @@ finally {
         # Editor, 16 Nov 2026: the weekly retrain starts right after each Monday's run.
         # It waits while the brief is still being reviewed or built (final edition,
         # release gate) and runs once a day at most; it deploys only a better model.
-        if ($Now.DayOfWeek -eq [DayOfWeek]::Monday) {
+        # A retrain stopped before it finished (scripts\stop_retrain.ps1) leaves
+        # data\review\model_retrain\pending.json and runs again after the next brief.
+        $RetrainPending = Test-Path (Join-Path $Root "data\review\model_retrain\pending.json")
+        # Only after a run that produced a brief: 7 Dec 2026 a failed collection started it, and the
+        # re-run of the brief then had to compete with ten hours of training.
+        if ($BriefRunStarted -and $BriefBuilt -and ($Now.DayOfWeek -eq [DayOfWeek]::Monday -or $RetrainPending)) {
             try {
-                Start-ScheduledTask -TaskName "CBSL News Model Weekly Retrain" -ErrorAction Stop
-                Add-Content -Path $LogFile -Value "`n[WEEKLY RETRAIN STARTED] $(Get-Date -Format o)"
+                # 30 Nov and twice on 7 Dec 2026 the retrain's PowerShell died within seconds of
+                # starting (0xC000013A, 0xC0000142), as this task was closing. Stay until it is
+                # under way, and start it again if it died before writing a verdict.
+                $RetrainTask = "CBSL News Model Weekly Retrain"
+                $LogDir = Join-Path $Root "data\logs"
+                for ($Attempt = 1; $Attempt -le 3; $Attempt++) {
+                    Start-ScheduledTask -TaskName $RetrainTask -ErrorAction Stop
+                    Add-Content -Path $LogFile -Value "`n[WEEKLY RETRAIN STARTED] $(Get-Date -Format o) (attempt $Attempt)"
+                    Start-Sleep -Seconds 90
+                    if ((Get-ScheduledTask -TaskName $RetrainTask).State -eq "Running") {
+                        Add-Content -Path $LogFile -Value "[WEEKLY RETRAIN RUNNING] $(Get-Date -Format o)"
+                        break
+                    }
+                    $Settled = Get-ChildItem $LogDir -Filter ("weekly_retrain_" + (Get-Date -Format "yyyyMMdd") + "_*.log") -ErrorAction SilentlyContinue |
+                        Where-Object { Select-String -Path $_.FullName -Pattern "^\[RETRAIN\]|nothing to do" -Quiet }
+                    if ($Settled) {
+                        Add-Content -Path $LogFile -Value "[WEEKLY RETRAIN FINISHED OR ALREADY DONE] $(Get-Date -Format o)"
+                        break
+                    }
+                    $Result = (Get-ScheduledTaskInfo -TaskName $RetrainTask).LastTaskResult
+                    Add-Content -Path $LogFile -Value "[WEEKLY RETRAIN DIED AT START] exit code $Result"
+                }
             }
             catch {
                 Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList @(

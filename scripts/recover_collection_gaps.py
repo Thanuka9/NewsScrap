@@ -733,6 +733,7 @@ def late_arrival_is_material(
 
 
 def existing_ml_urls():
+    from bank_intel.common.file_cache import read_text as read_cached_text
     urls = set()
 
     root = (
@@ -751,11 +752,8 @@ def existing_ml_urls():
             continue
 
         try:
-            payload = json.loads(
-                path.read_text(
-                    encoding="utf-8"
-                )
-            )
+            # Through the shared file cache: all 16,000 ML files are read (7 Dec 2026).
+            payload = json.loads(read_cached_text(path, encoding="utf-8"))
         except Exception:
             continue
 

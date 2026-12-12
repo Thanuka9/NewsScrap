@@ -97,12 +97,42 @@ def test_failed_feed_is_not_refetched_for_every_article(monkeypatch):
         raise httpx.ReadTimeout('feed timed out')
     client.get = failed
     monkeypatch.setattr('bank_intel.collectors.sources.island.httpx.Client', lambda **kw: client)
+    monkeypatch.setattr(IslandBusinessAdapter, 'RSS_RETRY_PAUSE', 0)
     adapter = IslandBusinessAdapter()
     for _ in range(3):
         with pytest.raises(RuntimeError):
             adapter._read_rss_page('business', 1)
-    assert len(client.urls) == 1
+    assert len(client.urls) == 2  # One retry, then the page is recorded as failed.
     assert len(adapter.rss_diagnostics()['errors']) == 1
+
+
+def test_feed_page_that_times_out_once_is_read_on_the_retry(monkeypatch):
+    # 11 Dec 2026: one read timeout on business feed page 3 blocked the daily run.
+    import httpx
+    client = Client(make_rss())
+    answer = client.get
+    def slow_once(url):
+        if not client.urls:
+            client.urls.append(url)
+            raise httpx.ReadTimeout('The read operation timed out')
+        return answer(url)
+    client.get = slow_once
+    monkeypatch.setattr('bank_intel.collectors.sources.island.httpx.Client', lambda **kw: client)
+    monkeypatch.setattr(IslandBusinessAdapter, 'RSS_RETRY_PAUSE', 0)
+    adapter = IslandBusinessAdapter()
+    assert [it['url'] for it in adapter._read_rss_page('business', 3)] == [URL.rstrip('/')]
+    assert len(client.urls) == 2
+    assert adapter.rss_diagnostics()['errors'] == []
+
+
+def test_feed_http_error_is_not_retried(monkeypatch):
+    client = Client(b'')
+    client.get = lambda url: (client.urls.append(url), type('R', (), {'status_code': 503, 'content': b''})())[1]
+    monkeypatch.setattr('bank_intel.collectors.sources.island.httpx.Client', lambda **kw: client)
+    monkeypatch.setattr(IslandBusinessAdapter, 'RSS_RETRY_PAUSE', 0)
+    with pytest.raises(RuntimeError):
+        IslandBusinessAdapter()._read_rss_page('business', 1)
+    assert len(client.urls) == 1
 
 
 def test_transient_fetch_retries_only_once(monkeypatch):

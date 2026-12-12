@@ -11,6 +11,8 @@ REQUIRED_SURFACES={
     'Ceylon Today': {'daily_finance','sunday_finance','homepage'},
     'EconomyNext': {'wordpressapi'},
     'EconomyNews': {'wordpressapi'},
+    # Eight pages of the 'latest' list, enough for a weekend (from 4 Dec 2026).
+    'Ada Derana': {'latest'} | {f'latest p{n}' for n in range(2, 9)},
 }
 
 

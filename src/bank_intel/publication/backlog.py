@@ -10,22 +10,81 @@ import json
 from pathlib import Path
 
 
+def add_recovered_evidence(audit, inventory, evidence, statuses, destination):
+    """Add reviewed source text for URLs recorded as extraction failures."""
+    import csv
+    from datetime import datetime
+
+    from .identity import SOURCE_KEYS, approved, canonical
+
+    payload = json.loads(audit.read_text(encoding='utf-8-sig'))
+    recovered = json.loads(evidence.read_text(encoding='utf-8-sig'))
+    with inventory.open(encoding='utf-8-sig', newline='') as stream:
+        reader = csv.DictReader(stream)
+        columns = reader.fieldnames
+        rows = list(reader)
+    known = {canonical(row['source_url']) for row in payload['audit']}
+    for article in recovered:
+        source = article['source_name']
+        url = canonical(article['source_url'])
+        if not approved(source, url) or url in known:
+            raise ValueError(f'Invalid or duplicate recovered article URL: {url}')
+        status = json.loads(
+            (statuses / (SOURCE_KEYS[source] + '.json')).read_text(encoding='utf-8-sig'))
+        failures = status.get('extraction_failures') or []
+        if not any(canonical(item['url']) == url for item in failures):
+            raise ValueError(f'Recovered article absent from collector failures: {url}')
+        published = datetime.fromisoformat(article['published_at'])
+        if published.utcoffset() is None or published.date().isoformat() != article['publication_date']:
+            raise ValueError(f'Invalid recovered publication timestamp: {url}')
+        if not article['headline'].strip() or not article['body'].strip():
+            raise ValueError(f'Recovered article missing source text: {url}')
+        # The failed extraction is a dated observation of the source URL.
+        article = {**article, 'first_seen_at': status['completed_at']}
+        payload['audit'].append(article)
+        rows.append(article)
+        known.add(url)
+    destination.mkdir(parents=True, exist_ok=True)
+    audit_out = destination / 'audit.json'
+    inventory_out = destination / 'inventory.csv'
+    audit_out.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
+    with inventory_out.open('w', encoding='utf-8-sig', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=columns, extrasaction='ignore')
+        writer.writeheader()
+        writer.writerows(rows)
+    return audit_out, inventory_out
+
+
 def default_earliest(target: date, days: int = 1) -> date:
     if days < 1:
         raise ValueError('days must be positive')
     return target - timedelta(days=(3 if target.weekday() == 0 else 1) if days == 1 else days - 1)
 
 
+def last_sent_day(report_root: Path, target: date, max_backlog_days: int = 7) -> date | None:
+    """The most recent day before `target` whose edition was confirmed sent."""
+    for back in range(1, max_backlog_days + 1):
+        day = target - timedelta(days=back)
+        folder = Path(report_root) / day.isoformat() / 'window_1d'
+        if (folder / 'SENT_EDITION.json').is_file() or (folder / 'PUBLISHED_URLS.json').is_file():
+            return day
+    return None
+
+
 def earliest_unpublished_day(report_root: Path, target: date, *, days: int = 1,
                              max_backlog_days: int = 7) -> date:
-    """Strict daily *publication* window, independent of held-edition status.
+    """Daily *publication* window: from the day of the last edition actually sent.
 
-    Tuesday 2026-10-27 covers 26/27 only even when Monday was held.
-    Monday may cover Friday/weekend as a separate explicit weekly rule.
-    Prior sent and held editions remain available to event reconciliation,
-    but cannot expand the next day's publication scope.
+    The usual window is yesterday and today (Monday: from Friday). When no edition went
+    out on a day, the next one reaches back to the day of the last edition that did, so
+    its later news is not lost (no edition was sent on 24 Nov 2026; 25 Nov covers Monday
+    23 Nov after its 11:23 send). Stories published before that send stay excluded by the
+    late-news check. A held, unsent edition never widens the window by itself
+    (Tuesday 2026-10-27 covers 26/27 only when Monday was held and Friday not recorded sent).
     """
-    return default_earliest(target, days)
+    base = default_earliest(target, days)
+    sent = last_sent_day(report_root, target, max_backlog_days)
+    return min(base, sent) if sent else base
 
 
 

@@ -79,7 +79,9 @@ sources:
     - /category/
     - /author/
     - /tag/
-    minimum_article_words: 80
+    # 7 Dec 2026: feed items carry the whole article; CBSL's 74-word warning on fake
+    # videos of the Governor was dropped at 80. Short non-news items are still screened later.
+    minimum_article_words: 50
     date_regexes:
     - ([A-Za-z]{3,9}\s+\d{1,2},\s+20\d{2}(?:\s+\d{1,2}:\d{2}\s*[AP]M)?)
     browser_retry_on_invalid: true
@@ -88,8 +90,10 @@ sources:
     # listings and articles). The site-wide RSS feed is open, pages back with
     # ?paged=N and carries each article's full text, so articles come from it.
     listing_urls:
+    # 7 Dec 2026: the bare /feed/ address started redirecting to itself (TooManyRedirects) while
+    # /feed/?orderby=date (page 1) and /feed/?paged=N (later pages) answer normally.
     - name: RSS feed
-      url: https://dailynews.lk/feed/
+      url: https://dailynews.lk/feed/?orderby=date
       type: rss_feed
   economynext:
     name: EconomyNext
@@ -126,3 +130,41 @@ sources:
     - name: WordPressAPI
       url: https://economynews.lk/wp-json/wp/v2/posts
       type: wordpress_api
+  ada_derana:
+    name: Ada Derana
+    section_name: Latest news
+    listing_url: https://www.adaderana.lk/hot-news/
+    enabled: true
+    status: ACTIVE
+    production_approved: true
+    # Added 3 Dec 2026: Central Bank and market stories often appear here first
+    # (Steve Hanke on CBSL inflation, 2 Dec, ran on no collected paper). The
+    # business category is drawn in the browser; the 'latest' list is plain HTML,
+    # about 20 stories a page, paged as /categories/latest/page/N. Eight pages
+    # reach back over a weekend. Dates come from the page's JSON-LD datePublished.
+    listing_prefer_browser: false
+    article_prefer_browser: false
+    article_body_selector: div.prose
+    article_url_patterns:
+    - ^https://(?:www\.)?adaderana\.lk/news/\d+
+    exclude_url_patterns:
+    - /categories/
+    minimum_article_words: 60
+    browser_retry_on_invalid: false
+    listing_urls:
+    - name: Latest
+      url: https://www.adaderana.lk/hot-news/
+    - name: Latest p2
+      url: https://www.adaderana.lk/categories/latest/page/2
+    - name: Latest p3
+      url: https://www.adaderana.lk/categories/latest/page/3
+    - name: Latest p4
+      url: https://www.adaderana.lk/categories/latest/page/4
+    - name: Latest p5
+      url: https://www.adaderana.lk/categories/latest/page/5
+    - name: Latest p6
+      url: https://www.adaderana.lk/categories/latest/page/6
+    - name: Latest p7
+      url: https://www.adaderana.lk/categories/latest/page/7
+    - name: Latest p8
+      url: https://www.adaderana.lk/categories/latest/page/8

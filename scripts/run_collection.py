@@ -6,7 +6,11 @@ import os
 from pathlib import Path
 import subprocess
 from _runtime import run_process, locked_main
+from concurrent.futures import ThreadPoolExecutor
+import io
 import sys
+import tempfile
+import threading
 import time
 import uuid
 from zoneinfo import ZoneInfo
@@ -48,6 +52,24 @@ SRI_LANKA_TZ = ZoneInfo(
 )
 
 
+# 7 Dec 2026: the ten sources ran one after another (15-27 minutes) although each
+# is a separate process waiting on a different website. They now run side by side;
+# each source's output is held and printed as one block when it finishes, so the
+# log reads source by source. NEWS_COLLECTION_WORKERS=1 restores one at a time.
+COLLECTION_WORKERS = max(1, int(os.environ.get("NEWS_COLLECTION_WORKERS", "5") or 5))
+_OUTPUT = threading.local()
+_PRINT_LOCK = threading.Lock()
+
+
+def say(*args, **kwargs) -> None:
+    buffer = getattr(_OUTPUT, "buffer", None)
+    if buffer is not None:
+        print(*args, file=buffer, **kwargs)
+        return
+    with _PRINT_LOCK:
+        print(*args, **kwargs, flush=True)
+
+
 # NEWS_FAIL_CLOSED_COLLECTION_V1
 REQUIRED_PRODUCTION_SOURCES = {
     "daily_ft",
@@ -59,6 +81,7 @@ REQUIRED_PRODUCTION_SOURCES = {
     "the_morning",
     "economynext",
     "economynews",
+    "ada_derana",
 }
 
 
@@ -143,15 +166,15 @@ def run_source(
         SRI_LANKA_TZ
     )
 
-    print()
-    print()
-    print("#" * 80)
+    say()
+    say()
+    say("#" * 80)
 
-    print(
+    say(
         f"SOURCE: {source_name}"
     )
 
-    print("#" * 80)
+    say("#" * 80)
 
     acquisition_method = (
         str(source_config.get("acquisition_method", ""))
@@ -236,7 +259,7 @@ def run_source(
     except OSError:
         pass
 
-    print(
+    say(
         "Running:\n"
         + (
             " ".join(str(value) for value in command)
@@ -245,7 +268,7 @@ def run_source(
         )
     )
 
-    print()
+    say()
 
     env = os.environ.copy()
     env['PYTHONUNBUFFERED'] = '1'
@@ -256,13 +279,31 @@ def run_source(
 
     try:
 
-        result = run_process(
-            command,
-            cwd=PROJECT_ROOT,
-            env=env,
-            check=False,
-            timeout=int(source_config.get('timeout_seconds', 1200)),
-        )
+        buffer = getattr(_OUTPUT, "buffer", None)
+        if buffer is None:
+            result = run_process(
+                command,
+                cwd=PROJECT_ROOT,
+                env=env,
+                check=False,
+                timeout=int(source_config.get('timeout_seconds', 1200)),
+            )
+        else:
+            # Collected side by side: hold this source's output for its own block.
+            with tempfile.TemporaryFile() as captured:
+                try:
+                    result = run_process(
+                        command,
+                        cwd=PROJECT_ROOT,
+                        env=env,
+                        check=False,
+                        timeout=int(source_config.get('timeout_seconds', 1200)),
+                        stdout=captured,
+                        stderr=subprocess.STDOUT,
+                    )
+                finally:
+                    captured.seek(0)
+                    buffer.write(captured.read().decode("utf-8", errors="replace").replace("\r\n", "\n"))
 
         return_code = (
             result.returncode
@@ -382,7 +423,7 @@ def recover_partial_source(*, source_key: str, source_config: dict, run_id: str,
     # Preserve the completed attempt even if a parent timeout kills recovery.
     from bank_intel.common.source_status import write_source_status
     write_source_status(source_key=source_key, payload=result)
-    print(f"\n[PARTIAL RECOVERY] {source_key}: {before} failed page(s); retrying in {wait_seconds}s")
+    say(f"\n[PARTIAL RECOVERY] {source_key}: {before} failed page(s); retrying in {wait_seconds}s")
     time.sleep(wait_seconds)
     second = run_source(source_key=source_key, source_config=source_config, run_id=run_id)
     after = _open_failures(second) if second.get("execution_status") == "SUCCESS" else before + 1
@@ -392,7 +433,7 @@ def recover_partial_source(*, source_key: str, source_config: dict, run_id: str,
     # Coverage review reads the status file, which the re-run overwrote.
     from bank_intel.common.source_status import write_source_status
     write_source_status(source_key=source_key, payload=chosen)
-    print(f"[PARTIAL RECOVERY] {source_key}: open failures {before} -> {min(before, after)}")
+    say(f"[PARTIAL RECOVERY] {source_key}: open failures {before} -> {min(before, after)}")
     return chosen
 
 
@@ -409,8 +450,8 @@ def run_source_with_retry(
     for attempt in range(1, max_attempts + 1):
         if attempt > 1:
             wait_seconds = waits[attempt - 2]
-            print()
-            print(
+            say()
+            say(
                 f"[SOURCE RETRY] {source_key}: waiting {wait_seconds}s "
                 f"before attempt {attempt}/{max_attempts}"
             )
@@ -428,14 +469,14 @@ def run_source_with_retry(
         if result.get("execution_status") == "SUCCESS":
             result["recovered_after_retry"] = attempt > 1
             if attempt > 1:
-                print(
+                say(
                     f"[SOURCE RECOVERED] {source_key}: "
                     f"SUCCESS on attempt {attempt}/{max_attempts}"
                 )
             return recover_partial_source(source_key=source_key, source_config=source_config,
                                           run_id=run_id, result=result)
 
-        print(
+        say(
             f"[SOURCE ATTEMPT FAILED] {source_key}: "
             f"attempt {attempt}/{max_attempts} | "
             f"content={result.get('content_status')} | "
@@ -446,6 +487,41 @@ def run_source_with_retry(
     assert last_result is not None
     last_result["recovered_after_retry"] = False
     return last_result
+
+
+def collect_one(source_key: str, source_config: dict, run_id: str, *, held: bool) -> dict:
+    if not held:
+        return run_source_with_retry(source_key=source_key, source_config=source_config, run_id=run_id)
+    name = source_config.get("name", source_key)
+    started = time.perf_counter()
+    say(f"[SOURCE START] {name}")
+    _OUTPUT.buffer = io.StringIO()
+    result: dict = {}
+    try:
+        result = run_source_with_retry(source_key=source_key, source_config=source_config, run_id=run_id)
+        return result
+    finally:
+        # Printed even when the source raised, which then stops the run as before.
+        text = _OUTPUT.buffer.getvalue()
+        _OUTPUT.buffer = None
+        with _PRINT_LOCK:
+            try:
+                sys.stdout.write(text)
+            except UnicodeEncodeError:  # a console that cannot show every character
+                encoding = sys.stdout.encoding or "utf-8"
+                sys.stdout.write(text.encode(encoding, "replace").decode(encoding))
+            print(f"\n[SOURCE DONE] {name}: {result.get('execution_status', 'ERROR')} "
+                  f"in {(time.perf_counter() - started) / 60:.1f} min", flush=True)
+
+
+def collect_sources(active_sources: list, *, run_id: str, workers: int) -> list[dict]:
+    """Results come back in registry order, whatever order the sources finish in."""
+    if workers <= 1 or len(active_sources) <= 1:
+        return [collect_one(key, config, run_id, held=False) for key, config in active_sources]
+    say(f"[PARALLEL COLLECTION] {len(active_sources)} sources, {workers} at a time")
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="source") as pool:
+        futures = [pool.submit(collect_one, key, config, run_id, held=True) for key, config in active_sources]
+        return [future.result() for future in futures]
 
 
 def is_blocking_degraded(item: dict) -> bool:
@@ -712,24 +788,7 @@ def main():
             + ", ".join(missing_required)
         )
 
-    results = []
-
-    for (
-        source_key,
-        source_config,
-    ) in active_sources:
-
-        result = run_source_with_retry(
-            source_key=source_key,
-            source_config=(
-                source_config
-            ),
-            run_id=run_id,
-        )
-
-        results.append(
-            result
-        )
+    results = collect_sources(active_sources, run_id=run_id, workers=COLLECTION_WORKERS)
 
     completed_at = datetime.now(
         SRI_LANKA_TZ

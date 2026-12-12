@@ -55,6 +55,9 @@ logs/*.log
 data/raw/*
 data/staged/*
 data/processed/*
+# Speed caches (7 and 9 Dec 2026): rebuilt automatically, never committed.
+data/cache/
+data/runtime/*.sqlite3*
 
 !data/raw/.gitkeep
 !data/staged/.gitkeep

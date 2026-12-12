@@ -245,12 +245,25 @@ def sentence_case(headline: str, body: str = '') -> str:
         return headline
     # Mid-sentence capitals, including inside a title: 'the Trust (Amendment) Bill'.
     names = set(re.findall(r"(?:(?<=[a-z,;)] )|(?<=\())([A-Z][A-Za-z'’-]+)", body))
+    quoted = [m.span() for m in re.finditer(r"[‘“\"](?=[A-Z])[^‘’“”\"]{3,60}[’”\"]", headline)]
 
     def fix(m: re.Match) -> str:
         word = m.group(0)
         if m.start() == 0 or word.isupper() or not word[:1].isupper() or any(c.isupper() for c in word[1:]):
             return word
+        # A quoted word is a name or nickname: "drug trafficker 'Lara' frozen" (18 Nov 2026), and a
+        # quoted title keeps its capitals: '‘A Season Wrapped in Joy’' (20 Nov 2026).
+        if headline[m.start() - 1] in '\'"‘“' or any(a < m.start() < b for a, b in quoted):
+            return word
         if word in names and word.casefold() not in SMALL_WORDS:
+            return word
+        # A possessive or second word of a name the article prints: 'Sri Lanka’s' when the text has
+        # 'Sri Lankan history' (27 Nov 2026 headline came out 'Sri lanka’s').
+        stem = re.sub(r"[’']s$", '', word)
+        if stem != word and stem in names:
+            return word
+        prev = re.search(r"([A-Za-z][A-Za-z'’-]*)\s+$", headline[:m.start()])
+        if prev and prev.group(1)[:1].isupper() and f'{prev.group(1)} {stem}' in body:
             return word
         return word.lower()
     return re.sub(r"[A-Za-z][A-Za-z'’-]*", fix, headline)

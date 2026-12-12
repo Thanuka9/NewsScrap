@@ -191,11 +191,9 @@ def load_json(
     path: Path,
 ) -> dict:
 
-    return json.loads(
-        path.read_text(
-            encoding="utf-8",
-        )
-    )
+    # Through the shared file cache: the staged folder is read whole (7 Dec 2026).
+    from bank_intel.common.file_cache import read_text
+    return json.loads(read_text(path, encoding="utf-8"))
 
 
 # ============================================================
@@ -498,6 +496,8 @@ def find_latest_article_files(
 
     latest_by_article = {}
 
+    newest_any_version = {}
+
     scanned_files = 0
 
     valid_json_files = 0
@@ -567,6 +567,16 @@ def find_latest_article_files(
                 continue
 
             valid_json_files += 1
+
+            # Every version counts towards "newest", matched or not (see below).
+            any_identity = article_identity(
+                path=path,
+                payload=payload,
+                source_folder=source_folder,
+            )
+            any_key = (version_number(path, payload), path.stat().st_mtime)
+            if any_identity not in newest_any_version or any_key > newest_any_version[any_identity][0]:
+                newest_any_version[any_identity] = (any_key, path)
 
             (
                 matched,
@@ -693,6 +703,20 @@ def find_latest_article_files(
                     ),
                 }
 
+    # An article belongs to the day if any version matches, but its newest
+    # version is analysed. 25 Nov 2026: three Island articles first stored with
+    # a date-only time qualified as late discoveries; their v002 (real time) is
+    # version 2, which the late-discovery rule never accepts, so Stage 1 kept
+    # analysing v001 and the final build refused (NEWER_STAGED_CONTENT) on
+    # every re-run.
+    newer_versions_used = 0
+    for identity, item in latest_by_article.items():
+        newest = newest_any_version.get(identity)
+        if newest and newest[1] != item["path"] and newest[0][0] > item["version"]:
+            item["path"] = newest[1]
+            item["version"] = newest[0][0]
+            newer_versions_used += 1
+
     selected = sorted(
         (
             item[
@@ -726,6 +750,8 @@ def find_latest_article_files(
         "load_failures": (
             load_failures
         ),
+
+        "newer_versions_used": newer_versions_used,
 
         "match_methods": (
             match_methods

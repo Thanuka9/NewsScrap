@@ -8,6 +8,8 @@ import math
 import numpy as np
 import yaml
 
+from . import inference_cache
+
 
 PROJECT_ROOT = (
     Path(__file__)
@@ -172,6 +174,7 @@ class FinBertEngine:
         self._tokenizer = None
         self._model = None
         self._device = None
+        self._fingerprint = None
 
     def _ensure_loaded(
         self,
@@ -634,7 +637,55 @@ class FinBertEngine:
             total_chunks,
         )
 
+    def _cache_fingerprint(self) -> list:
+        """The model snapshot and settings a cached result depends on."""
+        if self._fingerprint is None:
+            snapshot = self.model_name
+            local = Path(self.model_name)
+            if local.is_dir():
+                snapshot = inference_cache.file_fingerprint(local)
+            else:
+                try:
+                    from huggingface_hub import try_to_load_from_cache
+                    config_path = try_to_load_from_cache(self.model_name, "config.json")
+                    if isinstance(config_path, str):
+                        snapshot = Path(config_path).parent.name
+                except Exception:
+                    pass
+            self._fingerprint = [
+                self.model_name, snapshot, self.max_length, self.stride,
+                self.headline_weight, self.body_weight, self.use_safetensors,
+            ]
+        return self._fingerprint
+
     def analyse(
+        self,
+        *,
+        headline: str,
+        article_text: str,
+    ) -> tuple[
+        FinBertAnalysis,
+        np.ndarray,
+    ]:
+        """Cached by model snapshot, settings and text (9 Dec 2026); the model loads only on a miss."""
+        if not inference_cache.enabled():
+            return self._analyse_uncached(headline=headline, article_text=article_text)
+        headline_key = str(headline or "").strip()
+        text_key_value = str(article_text or "").strip()
+        key = inference_cache.text_key(
+            "finbert", self._cache_fingerprint(), headline_key, text_key_value
+        )
+        cache = inference_cache.shared()
+        hit = cache.get(key)
+        if hit is not None and hit[1] is not None:
+            return FinBertAnalysis(**hit[0]), hit[1]
+        analysis, embedding = self._analyse_uncached(
+            headline=headline, article_text=article_text
+        )
+        cache.put(key, "finbert", analysis.to_dict(), embedding)
+        return analysis, embedding
+
+    def _analyse_uncached(
         self,
         *,
         headline: str,

@@ -21,9 +21,12 @@ class DailyMirrorBusinessAdapter(BusinessSourceAdapter):
     # /business/<slug>/215-351912
     # /business-main/<slug>/245-347848
     # /business-news/<slug>/273-347840
+    # The Breaking News, Top Stories and Latest News surfaces list /breaking-news/<slug>/108-355847,
+    # /top-story/<slug>/155-... and /latest-news/<slug>/342-...; filtering to business paths dropped
+    # every one (27 Nov 2026: 'Suspect arrested over Rs. 1 Mn bank fraud using fake website').
     ARTICLE_RE = re.compile(
         r"^https?://(?:www\.)?dailymirror\.lk/"
-        r"(?:business|business-main|business-news)/"
+        r"(?:business|business-main|business-news|breaking-news|top-story|latest-news)/"
         r"[^/?#]+/\d+-\d+/?$",
         re.IGNORECASE,
     )

@@ -262,6 +262,25 @@ def _url_headline(url: str) -> str:
     return ' '.join(words) if len(words)>=3 else ''
 
 
+# Daily News publishes these every day as bare tables or images with no article text; its feed
+# item is empty, so the extraction fails. A reviewer accepted every one of them from 16 Nov to
+# 11 Dec 2026. The CSE and coconut figures reach the brief through other papers' market reports.
+RECURRING_TABLE_PAGES=(
+    (re.compile(r'^dailynews\.lk/\d{4}/\d\d/\d\d/cartoon/\d+/cartoon-of-the-day(?:-\d+)?$'),'daily cartoon'),
+    (re.compile(r'^dailynews\.lk/\d{4}/\d\d/\d\d/business/\d+/shares-colombo-stock-exchange-market-statistics-on-[\d-]+$'),
+     'daily CSE statistics table'),
+    (re.compile(r'^dailynews\.lk/\d{4}/\d\d/\d\d/business/\d+/coconut-(?:coconut-products-prices-on-)?[\d-]+$'),
+     'daily coconut price table'),
+)
+
+
+def _recurring_table_page(url: str) -> str:
+    """The kind of recurring no-text page a URL is, or '' (11 Dec 2026)."""
+    parts=urlsplit(str(url))
+    key=(parts.hostname or '').removeprefix('www.')+parts.path.rstrip('/')
+    return next((kind for pattern,kind in RECURRING_TABLE_PAGES if pattern.match(key)),'')
+
+
 def automatic_coverage_acceptance(payload: dict, issues: list[str], failed_surfaces=None):
     """Accepted issues when coverage needs no person, else None.
 
@@ -281,6 +300,10 @@ def automatic_coverage_acceptance(payload: dict, issues: list[str], failed_surfa
     if int(payload.get('invalid_extraction') or 0) and not payload.get('extraction_failures'):return None
     reasons=[]
     for url in dict.fromkeys(urls):
+        table=_recurring_table_page(url)
+        if table:
+            reasons.append(f'{url} ({table})')
+            continue
         words=_url_headline(url)
         if not words or not financial_signal({'headline':words,'source_url':url}):return None
         reasons.append(f'{url} ({words})')

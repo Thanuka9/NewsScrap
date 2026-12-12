@@ -50,16 +50,59 @@ while ((Test-BriefBusy) -and (Get-Date) -lt $Deadline) {
 Push-Location $Root
 try {
     "[$(Get-Date -Format o)] Starting model training." | Out-File -FilePath $Log -Encoding utf8 -Append
-    & $Python -u (Join-Path $Root "scripts\retrain_models.py") 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $Log -Append
-    $Code = $LASTEXITCODE
+    # Python runs in its own hidden window, its output in its own files: twice (30 Nov, 7 Dec 2026)
+    # it was killed with a console Ctrl+C (0xC000013A) seconds or minutes in while sharing this
+    # wrapper's console. Its own console cannot receive that signal. The output is copied into
+    # this log as UTF-8 (2 Dec 2026: UTF-16 output hid the [RETRAIN] verdict).
+    # Every Python process below, the trainer included, writes its lines at once (12 Dec 2026:
+    # the trainer's output sat in a file buffer, so the log showed nothing until it ended).
+    $env:PYTHONUNBUFFERED = "1"
+    $Out = $Log -replace '\.log$', '.python.txt'
+    $Err = $Log -replace '\.log$', '.python.err.txt'
+    $Proc = Start-Process -FilePath $Python -WorkingDirectory $Root -WindowStyle Hidden -PassThru `
+        -ArgumentList @('-u', ('"' + (Join-Path $Root "scripts\retrain_models.py") + '"')) `
+        -RedirectStandardOutput $Out -RedirectStandardError $Err
+    $null = $Proc.Handle  # keeps the exit code readable after the process ends (PowerShell 5.1)
+    $Proc.WaitForExit()
+    $Code = $Proc.ExitCode
+    foreach ($Part in @($Out, $Err)) {
+        if (Test-Path $Part) { Get-Content -Path $Part -Encoding UTF8 | Out-File -FilePath $Log -Encoding utf8 -Append }
+    }
+    # Always record how training ended (11 Dec 2026: the 30 Nov and 7 Dec logs stopped with no reason).
+    "[$(Get-Date -Format o)] Model training exited $Code (0x$('{0:X8}' -f $Code))." | Out-File -FilePath $Log -Encoding utf8 -Append
+}
+catch {
+    "[$(Get-Date -Format o)] Model training could not start: $($_.Exception.Message)" | Out-File -FilePath $Log -Encoding utf8 -Append
 }
 finally {
     Pop-Location
 }
+# The English shadow reviewer (8 Dec 2026) refits on every signed review, in its own hidden
+# process. It is shadow only and not frozen, so its outcome never changes the verdict below.
+try {
+    $ShadowOut = $Log -replace '\.log$', '.shadow.txt'
+    $Shadow = Start-Process -FilePath $Python -WorkingDirectory $Root -WindowStyle Hidden -PassThru `
+        -ArgumentList @('-u', ('"' + (Join-Path $Root "scripts\auto_review.py") + '"'), 'train') `
+        -RedirectStandardOutput $ShadowOut -RedirectStandardError ($ShadowOut -replace '\.txt$', '.err.txt')
+    $null = $Shadow.Handle
+    $Shadow.WaitForExit()
+    "[$(Get-Date -Format o)] Shadow reviewer retrain exited $($Shadow.ExitCode); see $ShadowOut" | Out-File -FilePath $Log -Encoding utf8 -Append
+}
+catch {
+    "[$(Get-Date -Format o)] Shadow reviewer retrain not started: $($_.Exception.Message)" | Out-File -FilePath $Log -Encoding utf8 -Append
+}
 $Verdict = (Select-String -Path $Log -Pattern "^\[RETRAIN\]" | Select-Object -Last 1).Line
-if ($Code -ne 0 -or -not $Verdict) {
+# The verdict is printed only after the report is written and the freeze has run, so it
+# is the proof of a finished retrain. 18 Nov 2026: Python exited 1 at shutdown after a
+# complete retrain, and a finished run was reported as failed.
+if ($Verdict -and $Code -ne 0) {
+    "[$(Get-Date -Format o)] Python exited $Code after the verdict; the retrain had finished." | Out-File -FilePath $Log -Encoding utf8 -Append
+}
+if (-not $Verdict) {
     Send-DesktopAlert -Title "News model retrain FAILED" -Text "The live models are unchanged. See $Log"
     exit 1
 }
+# A finished retrain clears any request to rerun one that was stopped.
+Remove-Item -Path (Join-Path $Root "data\review\model_retrain\pending.json") -ErrorAction SilentlyContinue
 Send-DesktopAlert -Title "News model retrain finished" -Text $Verdict
 exit 0

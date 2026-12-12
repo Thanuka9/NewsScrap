@@ -81,7 +81,8 @@ def main() -> None:
         sleep_seconds=args.sleep_seconds,
         extra_surfaces=[
             ("Homepage", lambda page: "https://www.dailymirror.lk/", 1),
-            ("Breaking News", lambda page: "https://www.dailymirror.lk/breaking-news/108", 1),
+            # About 30 items a page, paged by offset; eight pages reach back over a weekend for Monday.
+            ("Breaking News", lambda page: "https://www.dailymirror.lk/breaking-news/108" + ("" if page <= 1 else f"/{(page - 1) * 30}"), 8),
             ("Top Stories", lambda page: "https://www.dailymirror.lk/top-storys/155", 1),
             ("Latest News", lambda page: "https://www.dailymirror.lk/latest-news/342", 1),
         ],

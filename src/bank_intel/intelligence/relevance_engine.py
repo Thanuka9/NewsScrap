@@ -5,10 +5,12 @@ from dataclasses import (
     dataclass,
 )
 
+import json
 from pathlib import Path
 
 from typing import Any
 
+from bank_intel.intelligence import inference_cache
 from bank_intel.intelligence.finbert_engine import (
     load_ml_config,
 )
@@ -1048,7 +1050,40 @@ class SupervisoryRelevanceEngine:
         )
 
 
+    def _cache_fingerprint(self) -> list:
+        """The checkpoint files and stage settings a cached result depends on."""
+        if getattr(self, "_fingerprint", None) is None:
+            settings = self.config.get("supervisory_relevance", {}) or {}
+            self._fingerprint = [
+                str(self.model_path),
+                inference_cache.file_fingerprint(self.model_path),
+                json.dumps(settings, sort_keys=True, default=str),
+            ]
+        return self._fingerprint
+
     def analyse(
+        self,
+        *,
+        headline: str,
+        article_text: str,
+    ) -> SupervisoryRelevanceAnalysis:
+        """Cached by checkpoint, settings and text (9 Dec 2026); the model loads only on a miss."""
+        if not self.enabled or not inference_cache.enabled():
+            return self._analyse_uncached(headline=headline, article_text=article_text)
+        key = inference_cache.text_key(
+            "stage_relevance", self._cache_fingerprint(),
+            str(headline or "").strip(), str(article_text or "").strip(),
+        )
+        cache = inference_cache.shared()
+        hit = cache.get(key)
+        if hit is not None:
+            return SupervisoryRelevanceAnalysis(**hit[0])
+        result = self._analyse_uncached(headline=headline, article_text=article_text)
+        if result.status == "SUCCESS":
+            cache.put(key, "stage_relevance", result.to_dict())
+        return result
+
+    def _analyse_uncached(
         self,
         *,
         headline: str,

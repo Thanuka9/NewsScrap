@@ -109,3 +109,16 @@ class Oct27UnsentBacklog(unittest.TestCase):
         self.assertIn('str(lookback_for_recovery)',runner)
 
 if __name__=='__main__':unittest.main()
+
+
+class Nov25NoEditionSentYesterday(unittest.TestCase):
+    def test_window_reaches_back_to_the_last_sent_edition(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            folder = root / '2026-11-23' / 'window_1d'
+            folder.mkdir(parents=True)
+            (folder / 'SENT_EDITION.json').write_text('{}')
+            # No edition on Tuesday 24 Nov: Wednesday covers Monday after its send too.
+            self.assertEqual(earliest_unpublished_day(root, date(2026, 11, 25)), date(2026, 11, 23))
+            # The usual day after a send is unchanged.
+            self.assertEqual(earliest_unpublished_day(root, date(2026, 11, 24)), date(2026, 11, 23))

@@ -45,6 +45,7 @@ def main(argv=None) -> int:
     p.add_argument('--days', type=int, default=1)
     p.add_argument('--project-root', type=Path, default=ROOT)
     p.add_argument('--review-decisions', type=Path)
+    p.add_argument('--recovered-articles', type=Path)
     args = p.parse_args(argv)
     root=args.project_root.resolve()
     date=args.date
@@ -83,9 +84,14 @@ def main(argv=None) -> int:
     # 27 October legacy source CSV (26/27 only) omitted. Reconstruct them from
     # actual immutable report evidence without pretending they were sent.
     from bank_intel.publication.backlog import merge_held_edition_evidence
+    source_audit, source_inventory = audit, inventory
+    if args.recovered_articles:
+        from bank_intel.publication.backlog import add_recovered_evidence
+        source_audit, source_inventory = add_recovered_evidence(
+            audit, inventory, args.recovered_articles, statuses, output/'recovered_sources')
     merged_audit,merged_inventory,source_merge=merge_held_edition_evidence(
         target=DTDate.fromisoformat(date),report_root=history,
-        current_audit=audit,current_inventory=inventory,
+        current_audit=source_audit,current_inventory=source_inventory,
         destination=output/'source_union')
     print('[HELD SOURCE UNION]', 'current=',source_merge['original_current_count'],
           'additional=',source_merge['added_from_held_editions'],
@@ -93,6 +99,8 @@ def main(argv=None) -> int:
     if inventory.is_file():shutil.copyfile(inventory,legacy_folder/inventory.name)
     review=args.review_decisions or report/'news_material_editorial_decisions.csv'
     inputs=output/'inputs';inputs.mkdir(parents=True,exist_ok=True)
+    if args.recovered_articles:
+        shutil.copyfile(args.recovered_articles, inputs/'review_recovered_articles.json')
     for original_input,filename in ((merged_audit,'audit.json'),(merged_inventory,'inventory.csv')):
         shutil.copyfile(original_input,inputs/filename)
     merged_audit=inputs/'audit.json';merged_inventory=inputs/'inventory.csv'

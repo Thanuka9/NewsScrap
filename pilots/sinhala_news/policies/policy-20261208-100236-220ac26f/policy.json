@@ -1,0 +1,145 @@
+{
+  "policy": "sinhala_terms OR char_tfidf >= cutoff (review queue, not publication)",
+  "reading_budget_per_day": 8,
+  "cutoff_selection": {
+    "cutoff": 0.4,
+    "recovered_keep": 4,
+    "extra_reads": 9,
+    "capacity": 24,
+    "equivalent_cutoffs": [
+      0.4,
+      0.4
+    ]
+  },
+  "labels_sha256": "0b9b6342d487842adc580b5316547fbe1d1d349c4691b785222d1d0b072b2744",
+  "label_provenance": {
+    "assisted pilot review": 413,
+    "prior assisted exploratory review": 33
+  },
+  "splits": {
+    "train": {
+      "articles": 213,
+      "dates": [
+        "2026-11-25",
+        "2026-11-26",
+        "2026-11-27",
+        "2026-11-29",
+        "2026-11-30",
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03"
+      ],
+      "keep": 58
+    },
+    "calibration": {
+      "articles": 112,
+      "dates": [
+        "2026-12-04",
+        "2026-12-05",
+        "2026-12-06"
+      ],
+      "keep": 15
+    },
+    "test": {
+      "articles": 121,
+      "dates": [
+        "2026-12-07",
+        "2026-12-08"
+      ],
+      "keep": 15
+    }
+  },
+  "results": {
+    "calibration": {
+      "rules_only": {
+        "articles": 112,
+        "keep": 15,
+        "found_keep": 9,
+        "missed_keep": 6,
+        "flagged_noise": 5,
+        "review_queue": 14,
+        "recall": 0.6,
+        "precision": 0.6428571428571429,
+        "keep_events": 14,
+        "keep_events_found": 9,
+        "critical": 8,
+        "critical_misses": 3,
+        "missed_ids": [
+          "sinhala.adaderana.lk/255737",
+          "www.lankadeepa.lk/701616",
+          "sinhala.adaderana.lk/255731",
+          "sinhala.adaderana.lk/255702",
+          "biz.adaderana.lk/250424",
+          "www.lankadeepa.lk/701553"
+        ]
+      },
+      "policy": {
+        "articles": 112,
+        "keep": 15,
+        "found_keep": 13,
+        "missed_keep": 2,
+        "flagged_noise": 10,
+        "review_queue": 23,
+        "recall": 0.8666666666666667,
+        "precision": 0.5652173913043478,
+        "keep_events": 14,
+        "keep_events_found": 13,
+        "critical": 8,
+        "critical_misses": 1,
+        "missed_ids": [
+          "sinhala.adaderana.lk/255737",
+          "www.lankadeepa.lk/701616"
+        ]
+      }
+    },
+    "test": {
+      "rules_only": {
+        "articles": 121,
+        "keep": 15,
+        "found_keep": 13,
+        "missed_keep": 2,
+        "flagged_noise": 7,
+        "review_queue": 20,
+        "recall": 0.8666666666666667,
+        "precision": 0.65,
+        "keep_events": 11,
+        "keep_events_found": 10,
+        "critical": 7,
+        "critical_misses": 0,
+        "missed_ids": [
+          "www.lankadeepa.lk/701685",
+          "www.lankadeepa.lk/701641"
+        ]
+      },
+      "policy": {
+        "articles": 121,
+        "keep": 15,
+        "found_keep": 15,
+        "missed_keep": 0,
+        "flagged_noise": 10,
+        "review_queue": 25,
+        "recall": 1.0,
+        "precision": 0.6,
+        "keep_events": 11,
+        "keep_events_found": 11,
+        "critical": 7,
+        "critical_misses": 0,
+        "missed_ids": []
+      }
+    }
+  },
+  "collection_runs": [
+    "collection-20261208-092952-0bd2a550",
+    "collection-20261208-091023-90b623f3"
+  ],
+  "cutoff": 0.4,
+  "tfidf_model_sha256": "1db3080a0fdb182589fe206c67469b67846b136a3da4e6f95e92dbb6f7cbcf3f",
+  "tfidf": {
+    "analyzer": "char",
+    "ngram_range": [
+      2,
+      5
+    ],
+    "max_features": 50000
+  }
+}

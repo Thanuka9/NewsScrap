@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 import json
 from .identity import canonical
+from bank_intel.common.file_cache import read_text as read_cached_text  # small files, read through one cache (7 Dec 2026)
 
 
 def locate(root: Path, recorded: str) -> Path:
@@ -42,7 +43,7 @@ def read_model_traces(project_root: Path, date_strings: list[str]) -> tuple[dict
                 problems.append('ML_ANALYSIS_FILE_MISSING:' + day + ':' + path.name)
                 continue
             try:
-                article = json.loads(path.read_text(encoding='utf-8-sig'))
+                article = json.loads(read_cached_text(path, encoding='utf-8-sig'))
             except (OSError, ValueError):
                 problems.append('ML_ANALYSIS_FILE_INVALID:' + day + ':' + path.name)
                 continue

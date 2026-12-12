@@ -273,7 +273,9 @@ def main() -> None:
         report["sources"].append(item)
         print(json.dumps(item, indent=2, ensure_ascii=False))
 
-    output = DIAG_DIR / f"generic_source_{report['mode']}_{stamp}.json"
+    # Sources are collected side by side (7 Dec 2026): name the file by source too.
+    scope = "" if args.source == "all" else f"_{args.source}"
+    output = DIAG_DIR / f"generic_source_{report['mode']}{scope}_{stamp}.json"
     output.write_text(
         json.dumps(report, indent=2, ensure_ascii=False),
         encoding="utf-8",

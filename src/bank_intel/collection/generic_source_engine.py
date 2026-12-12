@@ -30,6 +30,26 @@ else:
 
 SRI_LANKA_TZ = ZoneInfo("Asia/Colombo")
 
+LISTING_RETRY_PAUSE = 5.0
+
+
+def _get_listing_page(client, url, **kwargs):
+    """GET one listing or feed page, retrying once after a network error.
+
+    11 Dec 2026: one read timeout on a single feed page blocked the whole daily run (The Island).
+    Feed and API listings read many pages in a row; one slow page should not lose the listing.
+    A bad status is returned as it is, and a page that fails twice still raises.
+    """
+    import time
+    for attempt in range(2):
+        try:
+            return client.get(url, **kwargs)
+        except httpx.TransportError as exc:
+            if attempt:
+                raise
+            print(f"[LISTING RETRY 2/2] {type(exc).__name__}; waiting {LISTING_RETRY_PAUSE:g}s: {url}", flush=True)
+            time.sleep(LISTING_RETRY_PAUSE)
+
 DEFAULT_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -636,7 +656,7 @@ def _discover_wordpress_api(profile: dict[str, Any], api_url: str, max_pages: in
                           timeout=30.0, follow_redirects=True) as client:
             page = 1
             while page <= max_pages:
-                response = client.get(api_url, params={"per_page": 100, "page": page, "after": after, "before": before,
+                response = _get_listing_page(client, api_url, params={"per_page": 100, "page": page, "after": after, "before": before,
                                                        "orderby": "date", "order": "desc",
                                                        "_fields": "date,date_gmt,link,title,content"})
                 diag["listing_status"] = response.status_code
@@ -688,6 +708,10 @@ def _discover_wordpress_api(profile: dict[str, Any], api_url: str, max_pages: in
     return links, diag
 
 
+# WordPress adds 'The post <a>…</a> appeared first on <a>Site</a>.' to every feed item.
+FEED_FOOTER = re.compile(r"(?is)<p>\s*The post\s.*?appeared first on\s.*?</p>\s*$")
+
+
 def _discover_rss_feed(profile: dict[str, Any], feed_url: str, max_pages: int = 80) -> tuple[list[str], dict[str, Any]]:
     """Every post in the window from the publisher's paged RSS feed (?paged=N).
 
@@ -715,7 +739,7 @@ def _discover_rss_feed(profile: dict[str, Any], feed_url: str, max_pages: int = 
                                    "Accept": "application/rss+xml, application/xml;q=0.9"},
                           timeout=30.0, follow_redirects=True) as client:
             for page in range(1, max_pages + 1):
-                response = client.get(feed_url, params={"paged": page} if page > 1 else None)
+                response = _get_listing_page(client, feed_url, params={"paged": page} if page > 1 else None)
                 diag["listing_status"] = response.status_code
                 if response.status_code != 200 or "<rss" not in response.text[:500]:
                     diag["listing_blocked"] = _blocked(response.status_code, response.text)
@@ -739,7 +763,7 @@ def _discover_rss_feed(profile: dict[str, Any], feed_url: str, max_pages: int = 
                     links.append(link)
                     link_dates[link] = local.date().isoformat()
                     records[link] = {"link": link, "title": {"rendered": item.find("title").get_text(strip=True) if item.find("title") else ""},
-                                     "content": {"rendered": content.get_text() if content else ""},
+                                     "content": {"rendered": FEED_FOOTER.sub("", content.get_text()) if content else ""},
                                      "date_gmt": when.astimezone(timezone.utc).isoformat(), "_fetch_method": "rss_feed"}
                 if oldest is not None and oldest < floor:
                     diag["pagination_complete"] = True
@@ -987,7 +1011,9 @@ def parse_published_at(value: str) -> str:
     ]
     for rx in candidates:
         m = re.search(rx, value, re.I)
-        if m:
+        # A date-shaped phrase that is no date ('5 and 2025') matched itself again and
+        # recursed without end (The Morning, 19 Nov 2026): try only a shorter match.
+        if m and m.group(0) != value:
             parsed = parse_published_at(m.group(0))
             if parsed:
                 return parsed

@@ -22,6 +22,8 @@ def main(argv=None):
     parser.add_argument('--days', default=1, type=int)
     parser.add_argument('--review-decisions', type=Path,
                         help='Existing signed editorial CSV, if supplied by the editor.')
+    parser.add_argument('--recovered-articles', type=Path,
+                        help='Reviewed article evidence recovered from incomplete collection.')
     args = parser.parse_args(argv)
     day = date.fromisoformat(args.date)
     if args.days != 1:
@@ -74,6 +76,8 @@ def main(argv=None):
         for label,cmd in steps:
             if label == 'INTEGRATED RELEASE' and args.review_decisions:
                 cmd += ['--review-decisions', str(args.review_decisions.resolve())]
+            if label == 'INTEGRATED RELEASE' and args.recovered_articles:
+                cmd += ['--recovered-articles', str(args.recovered_articles.resolve())]
             print('\n=== '+label+' ===',flush=True)
             try:
                 code=run_step(name=label, command=cmd, steps=records,

@@ -33,7 +33,9 @@ FISCAL_MEASURE = re.compile(r'(?i)\b(?:levy|levies|cess|vat|value added tax|tax 
                             r'|\bforegone revenue\b|\bforego\w*\b.{0,40}\b(?:revenue|tax)|\brevenue (?:loss|cost)\b')
 TRADE_DEAL = re.compile(r'(?i)\b(?:FTAs?|free trade agreements?|economic partnership|CEPAs?|ETCA|trade agreements?|trade pact)\b')
 MACRO_FACT = re.compile(r'(?i)\bpublic debt\b|\b(?:annual )?borrowing plan\b|\bISBs?\b|\binternational sovereign bonds?\b|\bdebt.to.gdp\b|\banother IMF\b|\bIMF (?:deal|programme|program|EFF|review|tranche)\b|\bprimary (?:balance|surplus)\b'
-                        r'|\bvehicle (?:registrations?|imports?)\b|\bpublic.private partnership\b|\bPPP (?:bill|act|law)\b')
+                        r'|\bvehicle (?:registrations?|imports?)\b|\bpublic.private partnership\b|\bPPP (?:bill|act|law)\b'
+                        # The Government's fiscal outturn ('Budget slips to Rs. 78.6 b deficit in 10-months', 8 Dec 2026).
+                        r'|\b(?:budget|fiscal)\b.{0,30}\b(?:deficit|surplus)\b.{0,40}\b(?:\d+.months?|months?|ytd|year.to.date|january|february|march|april|may|june|july|august|september|october|november|december)\b')
 SOE = re.compile(r'(?i)\b(?:SriLankan(?: Airlines)?|national carrier|CPC|Ceylon Petroleum|CEB|Ceylon Electricity|SOEs?|state.owned enterprises?|state enterprises?)\b')
 SOE_STRAIN = re.compile(r'(?i)\b(?:loss\w*|treasury|burden|debts?|restructur\w*|bail\w*|recapitali[sz]\w*|privati[sz]\w*|subsid\w*)\b')
 # The Budget's subjects within the brief's domain, and those outside it.
@@ -126,8 +128,9 @@ def decide(r: dict) -> dict:
   result['reason']='LOW_MATERIALITY_PROMOTIONAL';return result
  # A match result that names banks ("CDB and HNB 'A' qualify for final", 13 Nov 2026):
  # the sport is only in the text, so read the opening as well.
+ # 'Wins for SLIM, ... Commercial Bank, ... Siyapatha Finance' (a T20 league round, 27 Nov 2026).
  if re.search(r'(?i)\bqualif\w* for (?:the )?(?:final|semi.?finals?)\b|\bsemi.?finals?\b|\bT20\b|\bsuper over\b|\bwickets?\b',h) or \
-    (re.search(r'(?i)\b(?:final|champions?|beat|win)\b',h) and
+    (re.search(r'(?i)\b(?:final|champions?|beat|wins?|won)\b',h) and
      re.search(r'(?i)\b(?:T20|tournament|wickets?|super over|semi.?finals?|innings|league)\b',body_lead)):
   result['reason']='LOW_MATERIALITY_PROMOTIONAL';return result
  if (CSR.search(h) or OUTREACH.search(h)) and not RISK_ACTION.search(h):
@@ -163,6 +166,10 @@ def decide(r: dict) -> dict:
  # every Budget piece. The presentation itself is always in.
  if re.search(r'(?i)\bbudget\w*',h) and not BUDGET_PRESENTED.search(h):
   domain_h=BUDGET_DOMAIN.search(h)
+  # A committee-stage vote on a ministry's 'expenditure heads' is in only for a financial
+  # ministry: Public Administration and Labour went in through 'expenditure' (8 Dec 2026).
+  if re.search(r'(?i)\bexpenditure heads?\b',h) and not re.search(r'(?i)\b(?:financ\w*|treasury|economic development|central bank|cbsl)\b',h):
+   domain_h=None
   if not domain_h or (BUDGET_OTHER.search(h) and not domain_h):
    result['reason']='BUDGET_OUTSIDE_DOMAIN';return result
  context=material_context(r)
@@ -225,6 +232,13 @@ def decide(r: dict) -> dict:
   result.update(decision='INCLUDE',section='BANKING_SECTOR_DEVELOPMENTS',category='PAYMENTS_FINTECH',importance='MEDIUM',reason='PAYMENT_SYSTEM_HEADLINE')
  elif nonbank or OTHER_FIN.search(h):
   result.update(decision='INCLUDE',section='OTHER_FINANCIAL_SECTOR',category='REGULATED_FINANCE',importance='MEDIUM',reason='FINANCIAL_SECTOR_HEADLINE')
+ # A sovereign rating action by any agency: 'S&P upgrades Sri Lanka to ‘B-’' was excluded as having
+ # no financial-sector signal (30 Nov 2026).
+ elif re.search(r'(?i)(?:\bfitch\b|\bmoody.s\b|\bs\s?&\s?p\b|standard (?:&|and) poor)',h) and \
+      re.search(r'(?i)\b(?:upgrad\w*|downgrad\w*|rais\w*|lower\w*|cut\w*|affirm\w*|ratings?|outlook|moves? up)\b',h) and \
+      re.search(r'(?i)\b(?:sri lanka\w*|lanka|sl|sovereign)\b',h):
+  result.update(decision='INCLUDE',section='MONETARY_MARKETS_EXTERNAL',
+    category='CREDIT_RATINGS',importance='HIGH',reason='SOVEREIGN_RATING_ACTION')
  elif re.search(r'(?i)\bfitch\b',h) and re.search(r'(?i)\b(?:national ratings?|sovereign upgrade|rating scale|rating recalibration)\b',h):
   result.update(decision='INCLUDE',section='MONETARY_MARKETS_EXTERNAL',
     category='CREDIT_RATINGS',importance='MEDIUM',reason='MATERIAL_RATING_DEVELOPMENT')
@@ -235,7 +249,10 @@ def decide(r: dict) -> dict:
   result.update(decision='INCLUDE',section='MONETARY_MARKETS_EXTERNAL',category='CAPITAL_MARKETS',importance='MEDIUM',reason='SUSTAINABLE_FINANCE_MARKET')
  elif re.search(r'(?i)\b(?:single window|trade facilitation|customs (?:reform|automation))\b',h):
   result.update(decision='REVIEW',section='MONETARY_MARKETS_EXTERNAL',category='MARKET_EXTERNAL',importance='LOW',reason='TRADE_FACILITATION_REVIEW')
- elif LISTED_RESULTS.search(h) and (RESULT_PERIOD.search(h) or RESULT_PERIOD.search(body_lead[:300])):
+ # The Government's accounts are not a company's results: 'Budget slips to Rs. 78.6 b deficit
+ # in 10-months as October revenue drops' ('nine-month surplus' in the lead) went to Markets (8 Dec 2026).
+ elif LISTED_RESULTS.search(h) and (RESULT_PERIOD.search(h) or RESULT_PERIOD.search(body_lead[:300])) \
+      and not re.search(r'(?i)\b(?:budget|fiscal|deficit|govt|government|treasury|state revenue|tax revenue)\b',h):
   result.update(decision='INCLUDE',section='MONETARY_MARKETS_EXTERNAL',category='LISTED_COMPANY_RESULTS',importance='MEDIUM',reason='LISTED_COMPANY_RESULTS')
  elif MARKET.search(h):
   result.update(decision='INCLUDE',section='MONETARY_MARKETS_EXTERNAL',category='MARKET_EXTERNAL',importance='MEDIUM',reason='FINANCIAL_MARKET_HEADLINE')
@@ -299,6 +316,13 @@ def decide(r: dict) -> dict:
     if described.weekday()==weekdays[weekday_name] and (published-described).days>=2:
      result.update(decision='REVIEW',reason='OLDER_MARKET_SESSION_RECAP_VERIFY_SENT_HISTORY')
      break
+ # An opinion column with a fiscal headline is commentary, not the fact: an editor decides.
+ # 'Rs. 3,800 b stress test: Assessing ... borrowing plan in Budget' (ft.lk/columns/) went in
+ # unseen (8 Dec 2026). A column about a named bank or regulator stays as decided.
+ if result['decision']=='INCLUDE':
+  from .model_policy import OPINION_URL
+  if OPINION_URL.search(str(r.get('source_url') or '')) and not (licensed_bank_in(h) or nonbank_institution_in(h) or FINANCIAL_REGULATOR.search(h)):
+   result.update(decision='REVIEW',reason='OPINION_COLUMN_REVIEW')
  if result['decision'] in ('INCLUDE','REVIEW') and 'HEADLINE_BODY_TOPIC_MISMATCH' in issues:
   result.update(decision='REVIEW',importance='HIGH',reason='SOURCE_HEADLINE_BODY_MISMATCH')
  if 'SHORT_SOURCE_TEXT' in issues and result['decision']=='INCLUDE':

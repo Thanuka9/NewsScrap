@@ -308,6 +308,31 @@ class IslandBusinessAdapter(BusinessSourceAdapter):
             return section, int(match.group(1))
         return None
 
+    RSS_RETRY_PAUSE = 5.0
+
+    def _get_rss(self, feed_url: str):
+        """GET one feed page, retrying once after a network error.
+
+        On 11 Dec 2026 one slow feed page (a read timeout) blocked the whole daily run.
+        Only network errors get the retry; a bad status or unreadable feed fails at once,
+        and a page that fails twice is still recorded as a gap.
+        """
+        for attempt in range(2):
+            try:
+                with httpx.Client(
+                    follow_redirects=True, timeout=25.0,
+                    headers={**DEFAULT_HEADERS,
+                             "Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.8"},
+                ) as client:
+                    return client.get(feed_url)
+            except httpx.TransportError as exc:
+                if attempt:
+                    raise
+                print(f"[ISLAND RSS RETRY 2/2] {type(exc).__name__}; waiting "
+                      f"{self.RSS_RETRY_PAUSE:g}s: {feed_url}", flush=True)
+                import time
+                time.sleep(self.RSS_RETRY_PAUSE)
+
     def _read_rss_page(self, section: str, page: int) -> list[dict]:
         self._rss_state()
         if section not in self.RSS_ENDPOINTS or not 1 <= page <= 12:
@@ -321,12 +346,7 @@ class IslandBusinessAdapter(BusinessSourceAdapter):
         if page > 1:
             feed_url += f"?paged={page}"
         try:
-            with httpx.Client(
-                follow_redirects=True, timeout=25.0,
-                headers={**DEFAULT_HEADERS,
-                         "Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.8"},
-            ) as client:
-                response = client.get(feed_url)
+            response = self._get_rss(feed_url)
             if response.status_code != 200 or len(response.content) > 2_000_000:
                 raise RuntimeError(f"Island RSS HTTP {response.status_code} or oversized response")
             xml_root = ET.fromstring(response.content)

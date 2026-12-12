@@ -28,10 +28,13 @@ EXPECTED_SURFACES = {
     # the website is behind Cloudflare), like EconomyNext's single API listing.
     'island': 3, 'daily_news': 1, 'newsfirst': 5, 'the_morning': 2,
     'economynext': 1, 'economynews': 1,
+    # Ada Derana: eight pages of its 'latest' list (from 4 Dec 2026).
+    'ada_derana': 8,
 }
 SOURCES = (
     'daily_ft', 'ceylon_today', 'daily_news', 'daily_mirror',
     'island', 'newsfirst', 'the_morning', 'economynext', 'economynews',
+    'ada_derana',
 )
 
 
@@ -94,12 +97,30 @@ def iso_date(value) -> date | None:
 
 
 def last_json(folder: Path) -> dict | None:
+    from bank_intel.common import file_cache
     for path in sorted(folder.glob('v*.json'), reverse=True):
         try:
-            return json.loads(path.read_text(encoding='utf-8-sig'))
+            return json.loads(file_cache.read_text(path, encoding='utf-8-sig'))
         except (OSError, ValueError):
             pass
     return None
+
+
+def staged_article_folders(src: Path, earliest: date):
+    """Article folders of one source, skipping publication-date folders before `earliest`.
+
+    9 Dec 2026: the audit opened all 16,700 staged articles since January (about 30 ms
+    each, 8 of its 12 minutes) to keep 559. Collectors file an article under its
+    publication date, so an earlier date folder cannot hold an article in the window;
+    one day of margin covers time-zone edges. Folders not named by date are kept.
+    """
+    for day_dir in src.iterdir():
+        if not day_dir.is_dir():
+            continue
+        folder_day = iso_date(day_dir.name) if re.fullmatch(r'20\d\d-\d\d-\d\d', day_dir.name) else None
+        if folder_day is not None and folder_day < earliest - timedelta(days=1):
+            continue
+        yield from day_dir.iterdir()
 
 
 def prior_report_urls(report_root: Path, target: date) -> set[str]:
@@ -145,7 +166,7 @@ def source_audit(root: Path, target: date, days: int) -> dict:
         src = root / 'data' / 'staged' / source
         if not src.exists():
             continue
-        for folder in src.glob('*/*'):
+        for folder in staged_article_folders(src, late_start):
             if not folder.is_dir():
                 continue
             payload = last_json(folder)

@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 from .identity import SOURCES, SOURCE_KEYS, sources_for_date, approved,canonical,first_window_day,publisher_article_id,explain_match,reported_aspi_fall,possible_duplicate
 from .backlog import earliest_unpublished_day
-from .evidence import summary, evidence_issues, SUMMARY_WORDS
+from .evidence import summary, evidence_issues, SUMMARY_WORDS, SUMMARY_MIN_WORDS
 from .decisions import decide,why_it_matters
 from .ranking import advise
 from .writing import story_text,write_events,focus_label
@@ -155,12 +155,17 @@ def prepare(*,date_iso:str,audit:Path,inventory:Path,sent_paths:list[Path],revie
   if pid not in preferred or score>preferred[pid][0]:
    preferred[pid]=(score,canonical(candidate['source_url']))
  work=[];counts={'raw':len(data),'in_window':0,'external_source':0,'excluded':0,'review':0,'included':0,'sent':0,'publisher_aliases':0}
- for row in data:
+ # Second look at the drops: the word model sends likely keeps to review (3 Dec 2026).
+ from . import second_look
+ second=second_look.load()
+ second_scores=second_look.scores(data,second) if second else []
+ for index,row in enumerate(data):
   row=dict(row)
   row.update((collection_metadata or {}).get(canonical(row.get('source_url','')),{}))
   try:pub=date.fromisoformat(row['publication_date'][:10])
   except ValueError:pub=None
   ass=reconcile(decide(row),(model_traces or {}).get(canonical(row.get('source_url',''))),row)
+  if second:ass=second_look.apply(ass,second_scores[index],second['threshold'])
   pid=publisher_article_id(row.get('source_url',''))
   alias_of=(preferred.get(pid) or (None,None))[1] if pid else None
   publisher_alias=bool(alias_of and alias_of!=canonical(row.get('source_url','')))
@@ -222,6 +227,9 @@ def prepare(*,date_iso:str,audit:Path,inventory:Path,sent_paths:list[Path],revie
         'MACRO_SYSTEMIC_CONTEXT':'SYSTEMIC_MACRO',
         'OTHER_FINANCIAL_SECTOR':'REGULATED_FINANCE'
        }[ass['section']]
+      editorial_summary=' '.join(str(override.get('editorial_summary') or '').split())
+      if editorial_summary:
+       ass['editorial_summary']=editorial_summary
      ass['reviewer']=override.get('reviewer')
   ass['late_news_status']=late_status(row,target,prior) if pub and earliest<=pub<=target else 'OUTSIDE_WINDOW'
   if ass['decision'] in ('INCLUDE','REVIEW') and ass['late_news_status']=='AVAILABLE_BEFORE_PREVIOUS_SEND':
@@ -305,6 +313,25 @@ def cse_direction(headline:str)->str:
  return 'up' if up and not down else 'down' if down and not up else ''
 
 
+def _event_text(event):
+ primary=event['members'][0]
+ article,assessment=primary['article'],primary['assessment']
+ title,happened,matters=story_text(event,article['headline'],summary(article,SUMMARY_WORDS,SUMMARY_MIN_WORDS),
+                                   why_it_matters(article,assessment),article.get('body',''))
+ return title,assessment.get('editorial_summary') or happened,matters
+
+
+def short_summary(headline:str,happened:str,body:str)->dict|None:
+ """A summary under 80 words from an article that has more (editor, 9 Dec 2026).
+
+ Not a hold: the review reads the article and writes the summary (review_tools/summaries.py).
+ """
+ words=len(str(happened or '').split());source=len(str(body or '').split())
+ if 0<words<SUMMARY_MIN_WORDS<=source:
+  return {'headline':headline,'summary_words':words,'source_words':source}
+ return None
+
+
 def render_html(date_iso:str,events:list[dict],css:str)->str:
  esc=html.escape
  template_root=Path(__file__).parent
@@ -317,7 +344,7 @@ def render_html(date_iso:str,events:list[dict],css:str)->str:
   out.append('<section class="report-section">'+headers[SECTION_ORDER.index(section)])
   for i,ev in enumerate(evs,1):
    members=ev['members']; primary=members[0]['article'];ass=members[0]['assessment']
-   title,happened,matters=story_text(ev,primary['headline'],summary(primary,SUMMARY_WORDS),why_it_matters(primary,ass),primary.get('body',''))
+   title,happened,matters=_event_text(ev)
    priority=section=='KEY_BANKING_SUPERVISORY';card='priority-card' if priority else 'context-card'
    out.append('<article class="'+card+'" data-source-date="'+esc(primary['publication_date'])+'">')
    if priority:out.append('<div class="priority-number">'+str(i).zfill(2)+'</div><div class="priority-body">')
@@ -376,13 +403,16 @@ def build(*,date_iso:str,audit:Path,inventory:Path,output:Path,sent:list[Path],c
  ledger_path=output/'publication_decisions.json'
  ledger_path.write_text(json.dumps(ledger,indent=2,ensure_ascii=False),encoding='utf-8')
  cards=[];issues=template_issues(Path(__file__).parent,css_file);coverage_defects=[]
+ short_summaries=[]
  for e in events:
   primary=e['members'][0]['article'];ass=e['members'][0]['assessment']
   bad=evidence_issues(primary)
   if 'HEADLINE_BODY_TOPIC_MISMATCH' in bad or 'SHORT_SOURCE_TEXT' in bad:
    issues.append({'kind':'SOURCE_EVIDENCE','headline':primary['headline'],'details':bad})
-  title,happened,matters=story_text(e,primary['headline'],summary(primary,SUMMARY_WORDS),why_it_matters(primary,ass),primary.get('body',''))
+  title,happened,matters=_event_text(e)
   # A story card without 'What happened' must never reach the reader.
+  short=short_summary(primary['headline'],happened,primary.get('body',''))
+  if short:short_summaries.append(short)
   if not str(happened or '').strip():
    issues.append({'kind':'EMPTY_SUMMARY','headline':primary['headline']})
   # Nor one that opens mid-sentence ('the Central Bank ...', '- point', 'and X From').
@@ -446,7 +476,7 @@ def build(*,date_iso:str,audit:Path,inventory:Path,output:Path,sent:list[Path],c
     'renderer':'bank_intel.publication.workflow.render_html','template_css_sha256':hashlib.sha256(css_file.read_bytes()).hexdigest(),
     'sha256':sha,'source_audit_path':str(audit),'source_inventory_path':str(inventory),
     'confirmed_sent_inputs':[str(p) for p in sent],'sent_history_root':str(sent_report_root) if sent_report_root else None,'model_trace_coverage':matched_model_traces, 'model_traces_available':len(model_data),
-    'model_trace_warnings':model_warnings[:40],'coverage_defects':coverage_defects,'issues':issues,
+    'model_trace_warnings':model_warnings[:40],'coverage_defects':coverage_defects,'short_summaries':short_summaries,'issues':issues,
     'status': 'HOLD_FOR_REVIEW' if issues else 'QA_PASS_NOT_DELIVERED','events':cards}
  manifest['issues'].extend(validate_outputs(ledger,manifest,contents))
  manifest['status']='HOLD_FOR_REVIEW' if manifest['issues'] else 'QA_PASS_NOT_DELIVERED'

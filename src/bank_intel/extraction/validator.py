@@ -13,7 +13,7 @@ from bank_intel.extraction.article import (
 
 SHORT_FINANCIAL_ITEM = re.compile(
     r"(?i)\b(?:bank|banking|NDB|BOC|HNB|DFCC|NSB|HDFC|CBSL|central bank|monetary board|"
-    r"finance (?:plc|company|companies)|leasing|insurance|assurance|debenture|"
+    r"finance|rights issue|leasing|insurance|assurance|debenture|"
     r"Fitch|ICRA|Lanka Rating|SEC|CSE|treasury bills?|bonds?|rupee|IMF)\b"
 )
 

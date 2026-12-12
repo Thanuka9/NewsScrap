@@ -1,8 +1,8 @@
 {
   "freeze_version": "news-production-freeze-v2",
-  "created_at": "2026-11-16T10:42:56.032756+05:30",
-  "created_by": "Claude (for thanuka)",
-  "tests": "370 passed, 3 subtests passed in 250.35s (0:04:10)",
+  "created_at": "2026-12-11T11:21:24.030739+05:30",
+  "created_by": "Claude (reviewing for thanuka)",
+  "tests": "459 passed, 3 subtests passed in 131.81s (0:02:11)",
   "project_root": "C:\\Users\\thanuka\\Desktop\\Projects\\News Scrap",
   "files": [
     {
@@ -11,11 +11,11 @@
     },
     {
       "path": "scripts\\run_collection.py",
-      "sha256": "A1C39734DDBEFD085627E03361C9180768011B83BE1821A09E3FD90589BCFE2A"
+      "sha256": "C3355EFBE280ABBECF8882D261CCA8C31707A3775D1B86DA30A5291B55425FD2"
     },
     {
       "path": "scripts\\run_intelligence_stage1.py",
-      "sha256": "06A40E19058F9F619C37B57341D929C3DDFA5717E303778F35CFF1DD25995313"
+      "sha256": "0F19385E2E1A9888C94F8AEE1724A146558634FCB5F48FE7FBCE0F61448A03A0"
     },
     {
       "path": "scripts\\run_intelligence_ml.py",
@@ -31,23 +31,23 @@
     },
     {
       "path": "scripts\\build_financial_brief_v2.py",
-      "sha256": "B0B03C9B432C2C8C91768AD12AF1453458B743F4531BCFCEB858A3BC1C9C9609"
+      "sha256": "1D971D45A77022BBFFB61E7A13FF1FA9ABC0AADDAFEF78EBBCEE0587B3FCBA15"
     },
     {
       "path": "scripts\\recover_collection_gaps.py",
-      "sha256": "DF5873E074CF377E202DC3D8E6C045AAB3E6E721DB8A4A2C3D858DBC4E35CD0D"
+      "sha256": "E8FC03F85B0618EC8A4759413C734F9D6DEE41DFE600BCFF29B0903B20B25A00"
     },
     {
       "path": "scripts\\audit_news_flow.py",
-      "sha256": "0D45A8597727C67113D553BD9846B18FF083E222B13EBB1890A1589A38A36334"
+      "sha256": "14E9150B98C104E3D5FB0A4F60BF2C21C82D5DEE1012C294F0B095F198D50B78"
     },
     {
       "path": "scripts\\run_integrated_release.py",
-      "sha256": "71C4084066A3FE3FCE2A39D2FE8B92115BF250D68275C3BC1BEC6229EBF63EE6"
+      "sha256": "481807AAC1670DC9F4519BBD385CBA5E8E4439BC8F5F370B58033230B6682404"
     },
     {
       "path": "scripts\\news_release_gate.py",
-      "sha256": "A81077607102844E0C890462510A609E24963C49149CF80FB2DC3195AEEB63E4"
+      "sha256": "E37108584B6BF785337E886F868E6623BB69817FA46F6DE0D842F4F436B242E3"
     },
     {
       "path": "scripts\\news_publication_history.py",
@@ -71,7 +71,7 @@
     },
     {
       "path": "scripts\\run_daily_mirror.py",
-      "sha256": "B84BFFD16B5B5ECE5E343C612F8A2FEC9D757B345566BB049D0F58D9CE1EC117"
+      "sha256": "1F69C2BF0E467030B4053FC682D5788DE6D36C83999057D0AA56046314958707"
     },
     {
       "path": "scripts\\run_island.py",
@@ -79,11 +79,11 @@
     },
     {
       "path": "scripts\\run_generic_sources.py",
-      "sha256": "EDF373C5236D7733D449001CFCEDCB449143025A2DC4BE4ACBC754C64119BB27"
+      "sha256": "02ECBAFE09601298185CE77C60B68A21F73BD7065550CE99AE3A464167F01ED4"
     },
     {
       "path": "scripts\\run_daily_news_task.ps1",
-      "sha256": "6160C6C4108EA641520217C9E8D7C32CD7A186409449DB66483ACFC9C780DE81"
+      "sha256": "7368CF71914850E9FF68602BC28D707F22FB93099CFD104968C8E48312A6AA23"
     },
     {
       "path": "scripts\\run_scheduler.py",
@@ -91,7 +91,7 @@
     },
     {
       "path": "scripts\\resume_final_edition.py",
-      "sha256": "42E502DD8CB4BC6ABA27624434C77F3546A8CC10DE75C49314B1FAF6BA309BF2"
+      "sha256": "7620BFC496D17258CC04BB270654AC8AA41467540284F3C0B8F009CE6BA27114"
     },
     {
       "path": "scripts\\pipeline_status.py",
@@ -127,11 +127,11 @@
     },
     {
       "path": "config\\sources\\registry.yaml",
-      "sha256": "4A664D6A0EF6EB3990305ECF82F2E68057AFDD7D57ADF0D47D0EC4B97CC39199"
+      "sha256": "0C6FF518EC1B0081AD405AA8CAD4C9471EC7C1D8F2C09401B0A9D1B2A2226787"
     },
     {
       "path": "config\\sources\\generic_registry.yaml",
-      "sha256": "AC4533A289376EA7AE43C9123676403204B42DB6F2188EE07D786F8CCE4CC127"
+      "sha256": "D43C00D185CC145D9137FA255B63E5F1A6B59C41E5DEA1731BD2907FA17DD318"
     },
     {
       "path": "config\\sources\\daily_ft.yaml",
@@ -159,7 +159,7 @@
     },
     {
       "path": "config\\intelligence\\ml.yaml",
-      "sha256": "FBD65ED63A5338EEF3C395F0041207333F2D0200CC95A94762650A596929B499"
+      "sha256": "5AC48451FB0758DD6AA3C4F81E0D401E9528DE5C73D203D39E390FB446D6E644"
     },
     {
       "path": "config\\intelligence\\stage1.yaml",
@@ -182,12 +182,44 @@
       "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
     },
     {
+      "path": "src\\bank_intel\\auto_review\\__init__.py",
+      "sha256": "673EFB309349D00BA50175FB0A1F94942E9A091D1595B4956183740DF788FE01"
+    },
+    {
+      "path": "src\\bank_intel\\auto_review\\context.py",
+      "sha256": "9F7EC12A3CD53525E12E99381B514440F95E60D6C43B7D689F8D1305B86C0E8B"
+    },
+    {
+      "path": "src\\bank_intel\\auto_review\\dataset.py",
+      "sha256": "C85D25CE2917799711332433927916F4C6F6F7F9BC45923B568BEB211DC5A488"
+    },
+    {
+      "path": "src\\bank_intel\\auto_review\\embed.py",
+      "sha256": "A00B01ECACE15D12E95705D357B1D6AAA4B2F594E2CD22168C90616926F657D0"
+    },
+    {
+      "path": "src\\bank_intel\\auto_review\\evaluate.py",
+      "sha256": "D04085996AC49BCC6F5A7834704DE283A0D7B603CA5DF72181003082D0EA3EB0"
+    },
+    {
+      "path": "src\\bank_intel\\auto_review\\model.py",
+      "sha256": "13A689E26363C460E76BD2F3D6206BD0FE9F3FC0E5804E16B2D3A97E1F583F50"
+    },
+    {
+      "path": "src\\bank_intel\\auto_review\\shadow.py",
+      "sha256": "C3716604AAE41391C26DB9DF35CCE78F89007929DBA54C66F9BE9CF11224868D"
+    },
+    {
+      "path": "src\\bank_intel\\auto_review\\sinhala.py",
+      "sha256": "40AE2A54F7F8D89D6E5FA3BD3ABEA6B3B492BDDFB3EA31E582E5482940E3E903"
+    },
+    {
       "path": "src\\bank_intel\\collection\\__init__.py",
       "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
     },
     {
       "path": "src\\bank_intel\\collection\\generic_source_engine.py",
-      "sha256": "A5924755263A9279D6523497D7475FDD393937C5D1C6104AF2342581184A5D6E"
+      "sha256": "1603817D257D5E7C92AFF15643D3C1372599C75047420D72DBBC86637BC0BD1D"
     },
     {
       "path": "src\\bank_intel\\collectors\\__init__.py",
@@ -235,7 +267,7 @@
     },
     {
       "path": "src\\bank_intel\\collectors\\sources\\daily_mirror.py",
-      "sha256": "D401E8E8EB11E2991B4BB8DA399DDCC657AC5B16DC7E63AC23CD93F051F755A7"
+      "sha256": "3398A30D2CB786C27734F7E489AE61053189A51B5B8219F38CA130A9A878E97A"
     },
     {
       "path": "src\\bank_intel\\collectors\\sources\\daily_news.py",
@@ -243,7 +275,7 @@
     },
     {
       "path": "src\\bank_intel\\collectors\\sources\\island.py",
-      "sha256": "552FC51856A56F7409B3F1F90DB381C989E32E2849B2D95FD24B00EE3E267C0C"
+      "sha256": "C18DABCE97C9A4F6F43E4651CEB38218025DD26680CC61123B5967E5B45B47C3"
     },
     {
       "path": "src\\bank_intel\\common\\__init__.py",
@@ -260,6 +292,10 @@
     {
       "path": "src\\bank_intel\\common\\execution.py",
       "sha256": "056ECE1D1745F0F10AF4EAC5D952049503F384451B61C32087FAC7ECDC4151A0"
+    },
+    {
+      "path": "src\\bank_intel\\common\\file_cache.py",
+      "sha256": "20ACA0686204B0E8A4C3800289B325490DA88141C8EEB47BBF18D49FB844AFA5"
     },
     {
       "path": "src\\bank_intel\\common\\hashing.py",
@@ -331,7 +367,7 @@
     },
     {
       "path": "src\\bank_intel\\extraction\\validator.py",
-      "sha256": "BD89EE944934466988930D5D3A8E5267769793BC49EC39D1FD1AF8EA53EF9B5D"
+      "sha256": "AA332FCDAD6A54BD52641080BA5442D218D2041D9B0DA09D3BEF3A9BC7B3D5A5"
     },
     {
       "path": "src\\bank_intel\\intelligence\\__init__.py",
@@ -355,7 +391,11 @@
     },
     {
       "path": "src\\bank_intel\\intelligence\\finbert_engine.py",
-      "sha256": "3986126ACF998CC9101D356CFE4F4F7EFF3BD6862D872560C93368730C2B8B7C"
+      "sha256": "CE2F7AE3E6F248D6A0EF5665FCEA8CFBF0BB477A53146D6FCEF709576B1EC50F"
+    },
+    {
+      "path": "src\\bank_intel\\intelligence\\inference_cache.py",
+      "sha256": "5585FE1BF29731D136738574951A5A28C9054EDB045411CDAD9362856B7838ED"
     },
     {
       "path": "src\\bank_intel\\intelligence\\ml_pipeline.py",
@@ -371,7 +411,7 @@
     },
     {
       "path": "src\\bank_intel\\intelligence\\relevance_engine.py",
-      "sha256": "7A1F0044234BC4E44C226D438A6EFDC206BE72FFA5D5EB9FD50A51450D33EF06"
+      "sha256": "8B23F3FCFCA649B0AC1A2D18A8DF1D92514960B9D8566B8B5E4916F531B4314A"
     },
     {
       "path": "src\\bank_intel\\intelligence\\reporting.py",
@@ -403,7 +443,7 @@
     },
     {
       "path": "src\\bank_intel\\publication\\backlog.py",
-      "sha256": "849835327ABFCB414F2758A14E9FBE02473B7F30BD89A88FF531ADF5C2F975D1"
+      "sha256": "31B0CC3B52B39CA0E18B4421ABFF0FC8A3B51F0443E26B35B408B560CC38A6FE"
     },
     {
       "path": "src\\bank_intel\\publication\\backlog_audit.py",
@@ -415,11 +455,11 @@
     },
     {
       "path": "src\\bank_intel\\publication\\coverage.py",
-      "sha256": "3A97E4E37514DF304A36DA5128941E13422E38464CD4EA14A49CBFAF7986E993"
+      "sha256": "DA454E569C1C0FCCF90DC94D6F8FFD7D6F029BBFF12DDF5933BBFB15FC5402CE"
     },
     {
       "path": "src\\bank_intel\\publication\\decisions.py",
-      "sha256": "C0C84EF314956D8A81EB3E6FCF83E33D097AEC2220CC8ADB787DA9CA087EFD76"
+      "sha256": "92DD03FAFDB75098FF4456A00F517EF4BF2140656AF07F65B687AD494BB3ADF8"
     },
     {
       "path": "src\\bank_intel\\publication\\delivery.py",
@@ -431,15 +471,15 @@
     },
     {
       "path": "src\\bank_intel\\publication\\evidence.py",
-      "sha256": "32FAFD93FD435455035110C57D99CDB871009C49997BAB07E24BACB5D7D3180E"
+      "sha256": "5514D909F774E384C8AB62894788A7976DC869566FFA672E41E79A57391EF628"
     },
     {
       "path": "src\\bank_intel\\publication\\history_import.py",
-      "sha256": "464F466DCFCDCD526C2415CF8AD3B337BBF88BCE3418D0124ED3393394DF74E0"
+      "sha256": "4F5A7148E2698BE50ADB22C677DDB5E48CEB131ADF4F105B95C26598653974FC"
     },
     {
       "path": "src\\bank_intel\\publication\\identity.py",
-      "sha256": "5E615C53A65CC09D92B85CC00D6BF313C5FF58C33A0E3CFC1160117B6D3656E4"
+      "sha256": "3414DD534ED69B48155BE4682D881BF2B6453C1EA02532FFDE5AC4F6D9F6CE96"
     },
     {
       "path": "src\\bank_intel\\publication\\ledger.py",
@@ -455,7 +495,7 @@
     },
     {
       "path": "src\\bank_intel\\publication\\ml_trace.py",
-      "sha256": "5AF3B649BB39E6C143B1596C51FFEA9BDCC34BC0096E6EB9F467AE230F85C487"
+      "sha256": "90338BEBC0D22AE9CC04B715F5375C2FBCC5EADE7120369CD27A4CD6FA48DF73"
     },
     {
       "path": "src\\bank_intel\\publication\\model_policy.py",
@@ -471,7 +511,7 @@
     },
     {
       "path": "src\\bank_intel\\publication\\reconcile.py",
-      "sha256": "F2DBD3FEDF1C99887003713C75BABD55487A17DBD02E34C02ECD1BAD99C6CF6B"
+      "sha256": "4D096DB58DD32A56F69535DC27A265132032AC1989B0C2DBD960E7FECBF71BE3"
     },
     {
       "path": "src\\bank_intel\\publication\\release.py",
@@ -482,12 +522,16 @@
       "sha256": "1839A8FA96366AACFD7EF92F062D05266D13735D58AEE36F7CB90F04044141F5"
     },
     {
+      "path": "src\\bank_intel\\publication\\second_look.py",
+      "sha256": "1DE8949FD9574E4DEF66D03983DA8E42203BDE7778471C517B150E20B4C24503"
+    },
+    {
       "path": "src\\bank_intel\\publication\\section_headers.json",
       "sha256": "B23C9F9499174087B97C809736AD13AB13F4E19D38C16F01B76D6C08AE046A31"
     },
     {
       "path": "src\\bank_intel\\publication\\semantic.py",
-      "sha256": "40D9F5377D9CBBDBC4E6D37A473356E0A108961F380B31B6829B9C910E6CA0EC"
+      "sha256": "C6D621138CE4AD2066D5257B0B64F4FA3FC9EAA7676BC807279CAA6A77719670"
     },
     {
       "path": "src\\bank_intel\\publication\\template_lock.json",
@@ -495,15 +539,39 @@
     },
     {
       "path": "src\\bank_intel\\publication\\temporal.py",
-      "sha256": "957A297A9D9BE7EF00CABF0A306FCA7069FD5C02A2605C9CD10E68989DCF9A77"
+      "sha256": "29F8CB4EF98904F9754C0E40CFC02DF6D4B9471A231A628897762A4376D3F50B"
     },
     {
       "path": "src\\bank_intel\\publication\\workflow.py",
-      "sha256": "73460C460F3A460FFFBC82C18DC4ACAA3E5A933F1AE3561D58C11CE2FAC948EF"
+      "sha256": "324D6B88B6AA50AF31A79A8B149C1A5AC6CB8FAF104BEDF69C69B55245903AE5"
     },
     {
       "path": "src\\bank_intel\\publication\\writing.py",
-      "sha256": "25556A08C6D2E2941FF35D311A85BE211EFACB44AA05831B48CBE12CC7290711"
+      "sha256": "9DAC4DA0017582A0C1D8982FDDB476B2C3AAAC276EB50B960A05204F79650EB1"
+    },
+    {
+      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_auto_20261116_stage_a\\best_model\\config.json",
+      "sha256": "EEE2FB7D06AFF6FF9194371A3AE521A6324EF6315740A7C124FB53FD59DEC34E"
+    },
+    {
+      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_auto_20261116_stage_a\\best_model\\model.safetensors",
+      "sha256": "8A2F96D02B7E0FDBB5F9797C11F1D82A9EE3E98CEC902E766FB52179C3DABFBD"
+    },
+    {
+      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_auto_20261116_stage_a\\best_model\\special_tokens_map.json",
+      "sha256": "3C3507F36DFF57BCE437223DB3B3081D1E2B52EC3E56EE55438193ECB2C94DD6"
+    },
+    {
+      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_auto_20261116_stage_a\\best_model\\tokenizer.json",
+      "sha256": "5DED4F6619072E6DE0A1818DC1DA5449CBB48D6F7E95FB58F43B13FA88013B66"
+    },
+    {
+      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_auto_20261116_stage_a\\best_model\\tokenizer_config.json",
+      "sha256": "A5C2E5A7B1A29A0702CD28C08A399B5ECC110C263009D17F7E3B415F25905FD8"
+    },
+    {
+      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_auto_20261116_stage_a\\best_model\\vocab.txt",
+      "sha256": "07ECED375CEC144D27C900241F3E339478DEC958F92FDDBC551F295C992038A3"
     },
     {
       "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_v5_stage_b_targeted\\stage_b_watch_vs_relevant\\finbert_lr1e-05_chunks5_sched5_seed42\\best_model\\config.json",
@@ -530,36 +598,20 @@
       "sha256": "07ECED375CEC144D27C900241F3E339478DEC958F92FDDBC551F295C992038A3"
     },
     {
-      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_v9_editorial_stage_a\\best_model\\config.json",
-      "sha256": "EEE2FB7D06AFF6FF9194371A3AE521A6324EF6315740A7C124FB53FD59DEC34E"
+      "path": "data\\processed\\second_look\\metadata.json",
+      "sha256": "B0C56FC7E23FA046F260F3CA2D5E1739DA968AA1681FDCB6E26B7B2B07E337A5"
     },
     {
-      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_v9_editorial_stage_a\\best_model\\model.safetensors",
-      "sha256": "34B21CB3F4E788F28F25E29113BA7FDA634352E3D969C72F2CF492E62F67616F"
-    },
-    {
-      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_v9_editorial_stage_a\\best_model\\special_tokens_map.json",
-      "sha256": "3C3507F36DFF57BCE437223DB3B3081D1E2B52EC3E56EE55438193ECB2C94DD6"
-    },
-    {
-      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_v9_editorial_stage_a\\best_model\\tokenizer.json",
-      "sha256": "5DED4F6619072E6DE0A1818DC1DA5449CBB48D6F7E95FB58F43B13FA88013B66"
-    },
-    {
-      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_v9_editorial_stage_a\\best_model\\tokenizer_config.json",
-      "sha256": "A5C2E5A7B1A29A0702CD28C08A399B5ECC110C263009D17F7E3B415F25905FD8"
-    },
-    {
-      "path": "data\\processed\\relevance_two_stage\\supervisory_relevance_v9_editorial_stage_a\\best_model\\vocab.txt",
-      "sha256": "07ECED375CEC144D27C900241F3E339478DEC958F92FDDBC551F295C992038A3"
+      "path": "data\\processed\\second_look\\model.joblib",
+      "sha256": "3D1A9D866569A7DC0FB53865AB4AC47BCFD08F53783CC68A46F1A50B85F6533A"
     },
     {
       "path": "data\\processed\\story_ranker\\metrics.json",
-      "sha256": "FEE379479A1E91833E5E77A1919B3EDE4DA2A02D167DDE1E7271C5712C596DB8"
+      "sha256": "5B9D905890001DBFC5D4D50967D49FAFA5BD580D340F01087D5B885D35E26027"
     },
     {
       "path": "data\\processed\\story_ranker\\ranker.joblib",
-      "sha256": "40E801625DCCF78C9FAD979279BEF5AD9B60C0E913F08BBC26251AEDF1A236E8"
+      "sha256": "92077FFB7E0162E366774658DADE693B753FEFB7CE6BD4EC50412D2D193557A7"
     },
     {
       "path": "requirements.lock.txt",

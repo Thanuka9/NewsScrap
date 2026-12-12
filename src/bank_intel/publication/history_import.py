@@ -14,6 +14,9 @@ def import_distributed(report: Path, report_root: Path, edition_date: str,
     if not confirmed or not operator.strip():raise ValueError('Actual distribution confirmation and operator required')
     contents = report.read_text(encoding='utf-8-sig')
     header = re.search(r'class="date-value">([^<]+)', contents)
+    # 25 Nov 2026: the edition sent was the "Financial Brief" layout, which prints
+    # <div class="edition"><span>Edition</span>Wednesday, 25 November 2026<span ...>.
+    header = header or re.search(r'class="edition"><span>Edition</span>([^<]+)', contents)
     if not header:raise ValueError('Missing report date')
     value = header.group(1).strip()
     printed = ''

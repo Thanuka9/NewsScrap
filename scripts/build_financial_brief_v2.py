@@ -243,7 +243,9 @@ def contains(text: str, terms) -> bool:
 
 
 def load_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8-sig"))
+    # Through the shared file cache: the staged folder is read whole, three times (7 Dec 2026).
+    from bank_intel.common.file_cache import read_text
+    return json.loads(read_text(path, encoding="utf-8-sig"))
 
 
 def parse_date(value: str) -> date:
