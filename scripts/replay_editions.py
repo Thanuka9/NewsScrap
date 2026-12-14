@@ -108,7 +108,19 @@ def main() -> None:
     parser.add_argument('--out', type=Path, required=True, help='Short path: replay folders are deep')
     args = parser.parse_args()
     editions = sent_editions()
-    rows = [r for r in (replay_day(f.name, args.out, editions) for f in sorted(REPORTS.glob('20*')) if f.is_dir()) if r]
+    rows = []
+    for folder in sorted(REPORTS.glob('20*')):
+        if not folder.is_dir():
+            continue
+        # One day that cannot be rebuilt is skipped, not fatal (13 Dec 2026: 7 Dec's article list was
+        # rewritten after review recovered a story, its audit was not, and the whole retrain failed).
+        try:
+            row = replay_day(folder.name, args.out, editions)
+        except ValueError as error:
+            print(f'[REPLAY SKIPPED] {folder.name}: {error}', flush=True)
+            continue
+        if row:
+            rows.append(row)
     (args.out / 'summary.json').write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding='utf-8')
     keys = ('sent', 'auto', 'review', 'missed', 'not_in_inventory', 'shown', 'extra', 'review_total')
     for row in rows:

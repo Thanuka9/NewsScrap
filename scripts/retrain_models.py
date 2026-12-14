@@ -96,6 +96,17 @@ def point_stage_a(model_path: str, model_id: str, best_epoch: int | None, valida
     return original
 
 
+def roll_back(deployed_config: str | None, restores: list[tuple[Path, Path]]) -> None:
+    """Put back the Stage A config and every folder this run backed up before replacing it."""
+    if deployed_config is not None:
+        ML_CONFIG.write_text(deployed_config, encoding='utf-8')
+    for live, backup in restores:
+        if backup.exists():
+            if live.exists():
+                shutil.rmtree(live)
+            shutil.copytree(backup, live)
+
+
 def freeze() -> bool:
     result = subprocess.run([PYTHON, 'scripts/news_release_gate.py', 'freeze', '--operator', 'weekly retrain'], cwd=ROOT,
                             capture_output=True, text=True, encoding='utf-8', errors='replace')
@@ -150,49 +161,53 @@ def main() -> None:
     report['new'] = {'model_path': new_path, **results.get(new_path, {})}
     report['selection'] = {k: selection[k] for k in ('calibration_days', 'test_days', 'test_rows', 'test_keep', 'recommended')}
     deployed_config = None
-    chosen = selection['recommended']
-    if chosen != selection['live']:
-        folder = ROOT / Path(chosen).parent
-        metrics = json.loads((folder / 'best_validation_metrics.json').read_text(encoding='utf-8'))
-        # A run cut off mid-training has no manifest; its best epoch is not recorded.
-        manifest_path = folder / 'run_manifest.json'
-        manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.is_file() else {}
-        best_epoch = manifest.get('best_epoch')
-        chosen_stamp = folder.name.split('_')[3]
-        deployed_config = point_stage_a(chosen, f'stage_a_auto_{chosen_stamp}_' + (f'epoch{best_epoch}' if best_epoch else 'selected'),
-                                        int(best_epoch) if best_epoch else None, float(metrics['macro_f1']))
-        report.update(deployed=True, deployed_model=chosen, deployed_result=results[chosen])
     ranker = ROOT / 'data/processed/story_ranker'
     ranker_backup = ROOT / 'data/processed/story_ranker_previous'
-    if not a.skip_ranker:
-        if ranker_backup.exists():
-            shutil.rmtree(ranker_backup)
-        shutil.copytree(ranker, ranker_backup)
-        replay = Path.home() / 'AppData/Local/Temp' / f'rt{stamp}'
-        subprocess.run([PYTHON, 'scripts/replay_editions.py', '--out', str(replay)], cwd=ROOT, check=True)
-        subprocess.run([PYTHON, 'scripts/train_story_ranker.py', '--replay', str(replay)], cwd=ROOT, check=True)
-        report['ranker'] = json.loads((ranker / 'metrics.json').read_text(encoding='utf-8'))
-    # The second-look word model learns from every sent edition, this week's included (3 Dec 2026).
     second = ROOT / 'data/processed/second_look'
     second_backup = ROOT / 'data/processed/second_look_previous'
-    if second.exists():
-        if second_backup.exists():
-            shutil.rmtree(second_backup)
-        shutil.copytree(second, second_backup)
-    subprocess.run([PYTHON, 'scripts/train_second_look.py', '--dataset', str(dataset)], cwd=ROOT, check=True)
-    report['second_look'] = json.loads((second / 'metadata.json').read_text(encoding='utf-8'))
-    if not freeze():
-        # A failed test suite leaves production exactly as it was.
-        if deployed_config is not None:
-            ML_CONFIG.write_text(deployed_config, encoding='utf-8')
-        if ranker_backup.exists():
-            shutil.rmtree(ranker)
-            shutil.copytree(ranker_backup, ranker)
-        if second_backup.exists():
-            shutil.rmtree(second)
-            shutil.copytree(second_backup, second)
-        report.update(deployed=False, rolled_back='freeze failed: tests did not pass')
-        freeze()
+    restores = []  # (live folder, its backup) taken by this run, so a stale backup is never restored
+    # 13 Dec 2026: the replay failed after the new Stage A model was written into ml.yaml, and
+    # the retrain stopped there with no freeze and no rollback. Any failure after the switch now
+    # puts the previous model, ranker and second look back before it is reported.
+    try:
+        chosen = selection['recommended']
+        if chosen != selection['live']:
+            folder = ROOT / Path(chosen).parent
+            metrics = json.loads((folder / 'best_validation_metrics.json').read_text(encoding='utf-8'))
+            # A run cut off mid-training has no manifest; its best epoch is not recorded.
+            manifest_path = folder / 'run_manifest.json'
+            manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.is_file() else {}
+            best_epoch = manifest.get('best_epoch')
+            chosen_stamp = folder.name.split('_')[3]
+            deployed_config = point_stage_a(chosen, f'stage_a_auto_{chosen_stamp}_' + (f'epoch{best_epoch}' if best_epoch else 'selected'),
+                                            int(best_epoch) if best_epoch else None, float(metrics['macro_f1']))
+            report.update(deployed=True, deployed_model=chosen, deployed_result=results[chosen])
+        if not a.skip_ranker:
+            if ranker_backup.exists():
+                shutil.rmtree(ranker_backup)
+            shutil.copytree(ranker, ranker_backup)
+            restores.append((ranker, ranker_backup))
+            replay = Path.home() / 'AppData/Local/Temp' / f'rt{stamp}'
+            subprocess.run([PYTHON, 'scripts/replay_editions.py', '--out', str(replay)], cwd=ROOT, check=True)
+            subprocess.run([PYTHON, 'scripts/train_story_ranker.py', '--replay', str(replay)], cwd=ROOT, check=True)
+            report['ranker'] = json.loads((ranker / 'metrics.json').read_text(encoding='utf-8'))
+        # The second-look word model learns from every sent edition, this week's included (3 Dec 2026).
+        if second.exists():
+            if second_backup.exists():
+                shutil.rmtree(second_backup)
+            shutil.copytree(second, second_backup)
+            restores.append((second, second_backup))
+        subprocess.run([PYTHON, 'scripts/train_second_look.py', '--dataset', str(dataset)], cwd=ROOT, check=True)
+        report['second_look'] = json.loads((second / 'metadata.json').read_text(encoding='utf-8'))
+        if not freeze():
+            # A failed test suite leaves production exactly as it was.
+            roll_back(deployed_config, restores)
+            report.update(deployed=False, rolled_back='freeze failed: tests did not pass')
+            freeze()
+    except BaseException:
+        roll_back(deployed_config, restores)
+        print('[RETRAIN FAILED] rolled back to the previous models; see the error below.', flush=True)
+        raise
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f'{stamp}.json').write_text(json.dumps(report, indent=1), encoding='utf-8')
     if report['deployed']:

@@ -908,6 +908,76 @@ def test_the_weekly_retrain_deploys_only_a_better_model_and_tests_honestly():
         splits(days[:5])
 
 
+def test_a_retrain_that_fails_after_switching_models_puts_the_live_model_back(tmp_path, monkeypatch, capsys):
+    # 13 Dec 2026: the replay failed after ml.yaml was pointed at a new Stage A model; the
+    # retrain stopped with no freeze and no rollback, and the half-deployed model was live.
+    import subprocess
+    import types
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import retrain_models
+    root = tmp_path
+    dataset, output = root / 'dataset', root / 'data/processed/relevance_two_stage/supervisory_relevance_auto_20261212_stage_a'
+    dataset.mkdir()
+    (dataset / 'manifest.json').write_text(json.dumps({'validation_days': ['2026-12-07'], 'test_days': ['2026-12-09']}), encoding='utf-8')
+    (output / 'best_model').mkdir(parents=True)
+    (output / 'best_validation_metrics.json').write_text(json.dumps({'macro_f1': 0.88}), encoding='utf-8')
+    live = 'data/processed/relevance_two_stage/supervisory_relevance_auto_20261116_stage_a/best_model'
+    new = 'data/processed/relevance_two_stage/supervisory_relevance_auto_20261212_stage_a/best_model'
+    config = root / 'ml.yaml'
+    original = (f'supervisory_relevance:\n  stage_a:\n    model_id: "stage_a_auto_20261116_selected"\n    model_path: "{live}"\n'
+                f'    expected_best_epoch: 3\n    expected_validation_macro_f1: 0.8800\n  stage_b:\n    model_path: "b"\n')
+    config.write_text(original, encoding='utf-8')
+    ranker = root / 'data/processed/story_ranker'
+    ranker.mkdir(parents=True)
+    (ranker / 'model.json').write_text('live ranker', encoding='utf-8')
+    monkeypatch.setattr(retrain_models, 'ROOT', root)
+    monkeypatch.setattr(retrain_models, 'ML_CONFIG', config)
+    monkeypatch.setattr(retrain_models, 'unfinished_run', lambda: ('20261212', dataset, output))
+    scores = {live: {'keep_recall': 0.825, 'keep_f1': 0.667}, new: {'keep_recall': 0.875, 'keep_f1': 0.71}}
+    selection = {'live': live, 'recommended': new, 'results': [{'model': m, 'default': s} for m, s in scores.items()],
+                 'calibration_days': [], 'test_days': ['2026-12-09'], 'test_rows': 1, 'test_keep': 1}
+    monkeypatch.setitem(sys.modules, 'select_stage_a_model', types.SimpleNamespace(select=lambda *args, **kwargs: selection))
+
+    def run(command, **kwargs):
+        assert config.read_text(encoding='utf-8') != original  # the new model was switched in first
+        (ranker / 'model.json').write_text('half-written ranker', encoding='utf-8')
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(retrain_models.subprocess, 'run', run)
+    monkeypatch.setattr(sys, 'argv', ['retrain_models.py'])
+    with pytest.raises(subprocess.CalledProcessError):
+        retrain_models.main()
+    assert config.read_text(encoding='utf-8') == original
+    assert (ranker / 'model.json').read_text(encoding='utf-8') == 'live ranker'
+    assert '[RETRAIN FAILED] rolled back' in capsys.readouterr().out
+
+
+def test_the_ranker_replay_skips_a_day_it_cannot_rebuild(tmp_path, monkeypatch, capsys):
+    # 13 Dec 2026: 7 Dec's article list was rewritten after review recovered a story, its audit
+    # was not, and one unbuildable day failed the whole weekly retrain.
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import replay_editions
+    reports = tmp_path / 'reports'
+    for day in ('2026-12-07', '2026-12-08'):
+        (reports / day).mkdir(parents=True)
+
+    def replay_day(day, out, editions):
+        if day == '2026-12-07':
+            raise ValueError('Inventory/audit disagreement: missing audit=1, missing inventory=0')
+        return {'day': day, 'sent': 1, 'auto': 1, 'review': 0, 'missed': 0, 'not_in_inventory': 0, 'shown': 1, 'extra': 0,
+                'review_total': 0, 'extra_detail': []}
+
+    out = tmp_path / 'out'
+    out.mkdir()
+    monkeypatch.setattr(replay_editions, 'REPORTS', reports)
+    monkeypatch.setattr(replay_editions, 'sent_editions', lambda: {})
+    monkeypatch.setattr(replay_editions, 'replay_day', replay_day)
+    monkeypatch.setattr(sys, 'argv', ['replay_editions.py', '--out', str(out)])
+    replay_editions.main()
+    assert [row['day'] for row in json.loads((out / 'summary.json').read_text(encoding='utf-8'))] == ['2026-12-08']
+    assert '[REPLAY SKIPPED] 2026-12-07' in capsys.readouterr().out
+
+
 def test_the_next_days_rupee_close_is_not_the_one_already_sent():
     sent = {'headline': 'Sri Lanka rupee closes at 332.65/70 to US dollar spot, bond yields steady', 'publication_date': '2026-11-04',
             'edition_date': '2026-11-04', 'source_url': 'https://economynext.com/sri-lanka-rupee-closes-at-332-65-70-to-us-dollar-spot-bond-yields-steady-1',
